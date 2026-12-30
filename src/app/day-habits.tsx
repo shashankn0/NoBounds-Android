@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FormHeader } from '@/components/form-header';
@@ -25,6 +25,7 @@ import {
 } from '@/lib/habits';
 import type { ImportantDate } from '@/lib/database-types';
 import { fetchImportantDates } from '@/lib/important-dates';
+import { errorMessage } from '@/lib/supabase';
 import { fetchTimelineFeed, timelineHeaderLine, type TimelineFeedItem } from '@/lib/timeline';
 
 const STREAK_LOOKBACK_DAYS = 60;
@@ -37,8 +38,6 @@ const ACTIVITY_ICON: Record<TimelineFeedItem['item_type'], keyof typeof Ionicons
   milestone: 'flag',
 };
 
-// the calendar's day-detail sheet: tapping any date (month grid or week strip) opens this —
-// mirrors ios's DayHabitsSheet exactly (important dates, that day's habits, that day's activity)
 export default function DayHabitsScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -51,6 +50,9 @@ export default function DayHabitsScreen() {
   const [activity, setActivity] = useState<TimelineFeedItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [activityLoading, setActivityLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [activityError, setActivityError] = useState<string | null>(null);
+  const loadRequestRef = useRef(0);
 
   const selectedDate = useMemo(() => new Date(`${dateParam}T00:00:00`), [dateParam]);
   const formattedDate = useMemo(
@@ -58,10 +60,21 @@ export default function DayHabitsScreen() {
     [selectedDate]
   );
 
-  const load = useCallback(async () => {
+  // reset loading state during render when dateParam changes
+  const [shownDate, setShownDate] = useState(dateParam);
+  if (dateParam !== shownDate) {
+    setShownDate(dateParam);
     setLoading(true);
+    setActivityLoading(true);
+    setError(null);
+    setActivityError(null);
+  }
+
+  const load = useCallback(async () => {
+    const request = ++loadRequestRef.current;
     try {
       const habitRows = await fetchHabits();
+      if (request !== loadRequestRef.current) return;
       const from = new Date(selectedDate);
       from.setDate(from.getDate() - STREAK_LOOKBACK_DAYS);
       const [completionRows, dateRows] = await Promise.all([
@@ -72,24 +85,42 @@ export default function DayHabitsScreen() {
         ),
         fetchImportantDates(),
       ]);
+      if (request !== loadRequestRef.current) return;
+      setError(null);
       setHabits(habitRows);
       setCompletions(completionRows);
       setImportantDates(dateRows);
+    } catch (err) {
+      if (request === loadRequestRef.current) setError(errorMessage(err, 'Could not load habits'));
     } finally {
-      setLoading(false);
+      if (request === loadRequestRef.current) setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dateParam]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- load only sets state after its first await
     load();
   }, [load]);
 
   useEffect(() => {
-    setActivityLoading(true);
+    let active = true;
     fetchTimelineFeed({ filter: 'all', onDate: dateParam })
-      .then(setActivity)
-      .finally(() => setActivityLoading(false));
+      .then((rows) => {
+        if (active) {
+          setActivityError(null);
+          setActivity(rows);
+        }
+      })
+      .catch((err) => {
+        if (active) setActivityError(errorMessage(err, 'Could not load activity'));
+      })
+      .finally(() => {
+        if (active) setActivityLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [dateParam]);
 
   const currentUserId = session?.user.id ?? null;
@@ -109,7 +140,13 @@ export default function DayHabitsScreen() {
   });
 
   async function onToggle(status: HabitDayStatus) {
-    await setHabitCompletion(status.habit.id, status.dateKey, !status.myCompleted);
+    try {
+      await setHabitCompletion(status.habit.id, status.dateKey, !status.myCompleted);
+    } catch {
+      Alert.alert('Could not update habit', 'Check your connection and try again.');
+      return;
+    }
+    setLoading(true);
     await load();
   }
 
@@ -142,6 +179,10 @@ export default function DayHabitsScreen() {
             <ThemedText type="default" themeColor="textSecondary">
               Loading…
             </ThemedText>
+          ) : error ? (
+            <ThemedText type="small" themeColor="destructive">
+              {error}
+            </ThemedText>
           ) : dayStatuses.length === 0 ? (
             <NBCard style={styles.centered}>
               <Ionicons name="calendar" size={32} color={theme.accent} />
@@ -167,6 +208,10 @@ export default function DayHabitsScreen() {
           {activityLoading ? (
             <ThemedText type="default" themeColor="textSecondary">
               Loading…
+            </ThemedText>
+          ) : activityError ? (
+            <ThemedText type="small" themeColor="destructive">
+              {activityError}
             </ThemedText>
           ) : activity.length === 0 ? (
             <NBCard>

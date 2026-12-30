@@ -16,9 +16,6 @@ type Step = 'landing' | 'create' | 'accept';
 
 const POLL_INTERVAL_MS = 8_000;
 
-// port of features/pairing/pairingflowview.swift (+ createinviteview / acceptinviteview): a modal
-// with a Close pill and three steps — landing, create invite, accept invite. like ios, "View
-// pairing" from Settings opens this same landing step even when already paired.
 export default function PairingScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -29,16 +26,31 @@ export default function PairingScreen() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  // ios dismisses the sheet once pairing lands — but only if we weren't already paired on open
+  // the effect below and a finished accept can both close this screen
+  const hasClosed = useRef(false);
+  function close() {
+    if (hasClosed.current) return;
+    hasClosed.current = true;
+    router.back();
+  }
+
+  // auto-dismiss when pairing completes, unless opened while already paired
   const wasPairedOnOpen = useRef(!!couple);
   useEffect(() => {
-    if (!wasPairedOnOpen.current && couple) router.back();
+    if (!wasPairedOnOpen.current && couple) close();
   }, [couple]);
 
-  // while an invite is waiting, re-check for the partner every 8s (ios CreateInviteView polls too)
+  // poll every 8s while waiting for the partner to accept
   useEffect(() => {
     if (!inviteCode) return;
-    const id = setInterval(() => refreshCouple(), POLL_INTERVAL_MS);
+    let inFlight = false;
+    const id = setInterval(() => {
+      if (inFlight) return;
+      inFlight = true;
+      refreshCouple().finally(() => {
+        inFlight = false;
+      });
+    }, POLL_INTERVAL_MS);
     return () => clearInterval(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- refreshCouple is a fresh closure each render
   }, [inviteCode]);
@@ -48,8 +60,6 @@ export default function PairingScreen() {
     setStep(next);
   }
 
-  // one-time code, redeemed by the partner — a real edge function on the real backend
-  // (create-couple-invite): no request body, returns {code, expires_at, share_url, ...}
   async function onCreateInvite() {
     setError(null);
     setLoading(true);
@@ -62,8 +72,7 @@ export default function PairingScreen() {
     setInviteCode((data as { code: string }).code);
   }
 
-  // triggers the couple merge on the backend — solo data gets folded into the new couple.
-  // also a real edge function (accept-couple-invite); body key is `code`, not `invite_code`
+  // body key is code, not invite_code
   async function onAcceptInvite() {
     setError(null);
     setLoading(true);
@@ -76,12 +85,12 @@ export default function PairingScreen() {
       return;
     }
     await refreshCouple();
-    router.back();
+    close();
   }
 
   return (
     <ThemedView style={styles.screen}>
-      <FormHeader title="Pairing" leftLabel="Close" onLeftPress={() => router.back()} />
+      <FormHeader title="Pairing" leftLabel="Close" onLeftPress={close} />
       <ScrollView contentContainerStyle={[styles.container, { paddingBottom: insets.bottom + 20 }]} keyboardShouldPersistTaps="handled">
         {step === 'landing' ? (
           <View style={styles.section}>
@@ -190,7 +199,6 @@ function BackLink({ onPress }: { onPress: () => void }) {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   container: { padding: 20 },
-  // ios: each step is a VStack with 16 between its children
   section: { gap: 16 },
   codeCard: { gap: 12 },
   labeled: { gap: 4 },

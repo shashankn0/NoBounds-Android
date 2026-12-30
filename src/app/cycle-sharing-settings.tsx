@@ -14,10 +14,14 @@ import {
   saveHideMyCycle,
   savePartnerCycleFirst,
 } from '@/lib/cycle-display-preferences';
-import { fetchSharingPermissions, instantUnlinkCycleSharing, upsertSharingPermissions } from '@/lib/cycle-tracking';
+import {
+  fetchCycleProfile,
+  fetchSharingPermissions,
+  instantUnlinkCycleSharing,
+  upsertSharingPermissions,
+} from '@/lib/cycle-tracking';
 import type { CycleSharingPermissions } from '@/lib/database-types';
 
-// port of features/cycletracking/cyclesharingsettingsview.swift
 const PERMISSION_ROWS: { key: keyof Omit<CycleSharingPermissions, 'user_id' | 'updated_at'>; label: string }[] = [
   { key: 'share_phase', label: 'Cycle phase & timeline' },
   { key: 'share_period_dates', label: 'Period start dates' },
@@ -40,10 +44,24 @@ export default function CycleSharingSettingsScreen() {
 
   useEffect(() => {
     Promise.all([loadHideMyCycle(), loadPartnerCycleFirst(), fetchSharingPermissions()])
-      .then(([hide, first, perms]) => {
+      .then(async ([hide, first, perms]) => {
         setHideMyCycle(hide);
         setPartnerCycleFirst(first);
         setPermissions(perms);
+        if (perms) return;
+        // setup can stop halfway: a profile with no permissions row starts with everything off
+        const profile = await fetchCycleProfile();
+        if (profile) {
+          setPermissions({
+            user_id: profile.user_id,
+            share_phase: false,
+            share_period_dates: false,
+            share_flow_details: false,
+            share_moods: false,
+            share_symptoms: false,
+            updated_at: '',
+          });
+        }
       })
       .catch((err) => setError(err instanceof Error ? err.message : 'Could not load settings'))
       .finally(() => setLoading(false));
@@ -188,7 +206,7 @@ function ToggleRow({
 }
 
 const styles = StyleSheet.create({
-  subheadline: { fontSize: 14, lineHeight: 19 }, // ios .subheadline
+  subheadline: { fontSize: 14, lineHeight: 19 },
   container: { padding: 20, gap: 16 },
   toggleRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8 },
   toggleLabel: { flex: 1 },

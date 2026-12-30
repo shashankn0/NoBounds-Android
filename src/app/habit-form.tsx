@@ -11,6 +11,7 @@ import { useSession } from '@/contexts/session-context';
 import { useTheme } from '@/hooks/use-theme';
 import { createHabit, dateKey, updateHabit, type HabitCompletionPolicy, type HabitOwnerScope } from '@/lib/habits';
 import { createImportantDate } from '@/lib/important-dates';
+import { errorMessage } from '@/lib/supabase';
 
 type Page = 'habit' | 'important_date';
 
@@ -28,7 +29,7 @@ const POLICIES: { id: HabitCompletionPolicy; label: string; caption: string }[] 
 export default function HabitFormScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const { couple } = useSession();
+  const { couple, resolveCoupleId } = useSession();
   const { habitId, initialTitle, initialScope, initialPolicy } = useLocalSearchParams<{
     habitId?: string;
     initialTitle?: string;
@@ -37,13 +38,16 @@ export default function HabitFormScreen() {
   }>();
   const isEditing = !!habitId;
   const [page, setPage] = useState<Page>('habit');
-  const [title, setTitle] = useState(initialTitle ?? '');
+  // a link that repeats the param passes an array
+  const [title, setTitle] = useState(typeof initialTitle === 'string' ? initialTitle : '');
   const [description, setDescription] = useState('');
   const [repeatsYearly, setRepeatsYearly] = useState(false);
   const [scope, setScope] = useState<HabitOwnerScope>(initialScope ?? 'mine');
   const [policy, setPolicy] = useState<HabitCompletionPolicy>(initialPolicy ?? 'either');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // the pairing this draft was started under, updated once the user has been warned
+  const [draftCoupleId, setDraftCoupleId] = useState(couple?.id ?? null);
 
   async function onSave() {
     if (title.trim().length === 0) return;
@@ -52,20 +56,32 @@ export default function HabitFormScreen() {
     setError(null);
     try {
       if (isEditing) {
-        await updateHabit(habitId, title.trim(), couple ? scope : 'mine', policy);
-      } else if (page === 'important_date') {
-        // real important_dates.event_date is a plain date column, not a picker in this form yet —
-        // defaults to today, matching the read-only "When" pill shown below. must be the LOCAL
-        // calendar day (dateKey), not toISOString's UTC day — that shifted "today" to tomorrow
-        // for anyone west of UTC once local time passed into UTC's next day (e.g. 9pm EST/6pm PST)
-        const eventDate = dateKey(new Date());
-        await createImportantDate(title.trim(), eventDate, couple?.id ?? null, description.trim() || undefined, repeatsYearly);
+        await updateHabit(habitId, title.trim(), scope, policy);
       } else {
-        await createHabit(title.trim(), couple?.id ?? null, couple ? scope : 'mine', policy);
+        let coupleId: string | null;
+        try {
+          coupleId = await resolveCoupleId();
+        } catch (err) {
+          setError(errorMessage(err, 'Could not check your pairing'));
+          return;
+        }
+        // never share a draft that was started solo without asking
+        if (coupleId && coupleId !== draftCoupleId) {
+          setDraftCoupleId(coupleId);
+          setError('You are paired now, so this will be shared. Check it, then save again.');
+          return;
+        }
+        if (page === 'important_date') {
+          // must use local calendar day (dateKey), not UTC toISOString
+          const eventDate = dateKey(new Date());
+          await createImportantDate(title.trim(), eventDate, coupleId, description.trim() || undefined, repeatsYearly);
+        } else {
+          await createHabit(title.trim(), coupleId, couple ? scope : 'mine', policy);
+        }
       }
       router.back();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not save');
+      setError(errorMessage(err, 'Could not save'));
     } finally {
       setSaving(false);
     }

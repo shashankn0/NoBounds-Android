@@ -23,8 +23,6 @@ import {
   type TimelineFilter,
 } from '@/lib/timeline';
 
-// trimmed from ios's timelinefilter.chips per the product ask: one "All memories" bucket (the
-// unfiltered feed, so memory/gratitude/prompt items all live in it) plus Photos, Milestones, Favorites
 const FILTER_CHIPS: { id: TimelineFilter; label: string }[] = [
   { id: 'all', label: 'All memories' },
   { id: 'photo', label: 'Photos' },
@@ -41,6 +39,12 @@ const TYPE_ICON: Record<TimelineFeedItem['item_type'], keyof typeof Ionicons.gly
 };
 
 export default function TimelineScreen() {
+  const { session, couple } = useSession();
+  // remount per user and couple so an old feed never carries over
+  return <CoupleTimeline key={`${session?.user.id}:${couple?.id}`} />;
+}
+
+function CoupleTimeline() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { couple } = useSession();
@@ -51,11 +55,11 @@ export default function TimelineScreen() {
   const [search, setSearch] = useState('');
   const [activeFilter, setActiveFilter] = useState<TimelineFilter>('all');
 
-  // mirrors ios's enrichphotothumbnails: the feed itself only returns bare paths, so thumbnails
-  // are resolved to signed urls in a second pass. presence (bound) photos already carry their
-  // path in the feed's own metadata; memory photos live in a separate one-to-many table, so
-  // that side needs its own lookup (first photo per memory, by sort_order)
-  const loadThumbnails = useCallback(async (feedItems: TimelineFeedItem[]) => {
+  const requestRef = useRef(0);
+
+  // feed rows only carry bare storage paths, resolved to signed urls here
+  // presence photos store paths in metadata; memories use a child table
+  const loadThumbnails = useCallback(async (feedItems: TimelineFeedItem[], request: number) => {
     const presencePaths = feedItems
       .filter((i): i is TimelineFeedItem & { metadata: { storage_path: string } } =>
         i.item_type === 'photo' && typeof i.metadata?.storage_path === 'string'
@@ -70,6 +74,7 @@ export default function TimelineScreen() {
         .select('memory_id, storage_path')
         .in('memory_id', memoryIds)
         .order('sort_order', { ascending: true });
+      if (request !== requestRef.current) return;
       const firstPerMemory = new Map<string, string>();
       for (const row of (data ?? []) as { memory_id: string; storage_path: string }[]) {
         if (!firstPerMemory.has(row.memory_id)) firstPerMemory.set(row.memory_id, row.storage_path);
@@ -78,15 +83,16 @@ export default function TimelineScreen() {
     }
 
     if (presencePaths.length === 0 && memoryPaths.length === 0) {
-      setThumbnails({});
+      if (request === requestRef.current) setThumbnails({});
       return;
     }
 
-    // different buckets, so each group gets its own signed-url batch
+    // presence and memory photos live in separate buckets
     const [presenceSigned, memorySigned] = await Promise.all([
       getSignedUrls('presence', presencePaths.map((p) => p.path)),
       getSignedUrls('memory-photos', memoryPaths.map((p) => p.path)),
     ]);
+    if (request !== requestRef.current) return;
 
     const byEntityId: Record<string, string> = {};
     for (const { entityId, path } of presencePaths) {
@@ -98,7 +104,6 @@ export default function TimelineScreen() {
     setThumbnails(byEntityId);
   }, []);
 
-  const requestRef = useRef(0);
   const load = useCallback(async () => {
     if (!couple) return;
     const request = ++requestRef.current;
@@ -106,9 +111,9 @@ export default function TimelineScreen() {
     setError(null);
     try {
       const feed = await fetchTimelineFeed({ filter: activeFilter, search });
-      if (request !== requestRef.current) return; // a newer search/filter superseded this response
+      if (request !== requestRef.current) return; // drop stale response if a newer search started
       setItems(feed);
-      await loadThumbnails(feed);
+      await loadThumbnails(feed, request);
     } catch (err) {
       if (request === requestRef.current) setError(err instanceof Error ? err.message : 'Could not load timeline');
     } finally {
@@ -116,9 +121,8 @@ export default function TimelineScreen() {
     }
   }, [couple, activeFilter, search, loadThumbnails]);
 
-  // refetch whenever this tab regains focus, so a memory saved via memory-form shows up on return.
-  // this must only fire on focus: it used to depend on `load`, which changes with every keystroke,
-  // so typing in the search box triggered an immediate fetch per key on top of the debounced one.
+  // read load via ref so focus refetch doesn't re-run on every keystroke
+  // and duplicate the debounced search below
   const loadRef = useRef(load);
   useEffect(() => {
     loadRef.current = load;
@@ -129,8 +133,7 @@ export default function TimelineScreen() {
     }, [])
   );
 
-  // debounce search/filter changes so we're not refetching on every keystroke (the first run is the
-  // mount, which the focus effect above already covers)
+  // skip initial mount since focus effect already loads, then debounce changes
   const didMountRef = useRef(false);
   useEffect(() => {
     if (!didMountRef.current) {
@@ -188,7 +191,6 @@ export default function TimelineScreen() {
         </View>
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow}>
-          {/* ios: a plain surface capsule with a border, not an accent-filled button */}
           <Pressable
             onPress={() => router.push('/memory-form')}
             style={[styles.chip, styles.addChip, { backgroundColor: theme.surface, borderColor: theme.border }]}>
@@ -196,7 +198,6 @@ export default function TimelineScreen() {
           </Pressable>
           {FILTER_CHIPS.map((chip) => {
             const active = chip.id === activeFilter;
-            // ios: selected = accent text on a 15% accent tint; unselected = primary text on surface
             const chipColor = active ? theme.accent : theme.textPrimary;
             return (
               <Pressable
@@ -238,7 +239,6 @@ export default function TimelineScreen() {
           <View style={styles.feed}>
             {items.map((item) => (
               <NBCard key={`${item.item_type}-${item.item_id}`}>
-                {/* ios TimelineRowView: tap opens, long-press (context menu) toggles the favorite */}
                 <Pressable
                   onPress={item.item_type === 'photo' ? () => router.push({ pathname: '/photo-detail', params: { photoId: item.entity_id } }) : undefined}
                   onLongPress={() => onToggleFavorite(item)}
@@ -280,7 +280,6 @@ export default function TimelineScreen() {
 }
 
 const styles = StyleSheet.create({
-  // ios TimelineTabView: 16 side padding, 8 top, 20 between the calendar card and the feed section
   container: { paddingHorizontal: 16, paddingTop: 8, gap: 20 },
   feedSection: { gap: 12 },
   cardBody: { marginTop: 8 },

@@ -11,10 +11,10 @@ import { useSession } from '@/contexts/session-context';
 import { useTheme } from '@/hooks/use-theme';
 import type { PresencePhoto, PresenceReaction } from '@/lib/database-types';
 import { getSignedUrl } from '@/lib/storage';
-import { supabase } from '@/lib/supabase';
+import { errorMessage, supabase } from '@/lib/supabase';
 import { setTimelineFavorite } from '@/lib/timeline';
 
-// exact set from features/photos/presencephotodetailview.swift
+// same reaction set as the iOS app
 const REACTION_EMOJI = ['❤️', '😊', '🔥', '🥹', '✨', '😘'];
 
 function formatTimestamp(iso: string): string {
@@ -44,7 +44,11 @@ export default function PhotoDetailScreen() {
     setLoading(true);
     setError(null);
     try {
-      const [{ data: photoRow, error: photoError }, { data: reactionRows }, { data: favoriteRow }] = await Promise.all([
+      const [
+        { data: photoRow, error: photoError },
+        { data: reactionRows, error: reactionsError },
+        { data: favoriteRow, error: favoriteError },
+      ] = await Promise.all([
         supabase.from('presence_photos').select('*').eq('id', photoId).maybeSingle(),
         supabase.from('presence_reactions').select('id, photo_id, user_id, emoji, created_at').eq('photo_id', photoId),
         supabase
@@ -59,11 +63,13 @@ export default function PhotoDetailScreen() {
       const row = photoRow as PresencePhoto | null;
       setPhoto(row);
       setCaptionDraft(row?.caption ?? '');
-      setReactions((reactionRows as PresenceReaction[] | null) ?? []);
-      setIsFavorite(!!favoriteRow);
+      if (!reactionsError) setReactions((reactionRows as PresenceReaction[] | null) ?? []);
+      if (!favoriteError) setIsFavorite(!!favoriteRow);
       if (row) setImageUrl(await getSignedUrl('presence', row.storage_path));
+      // thrown last so everything that did load still shows
+      if (reactionsError || favoriteError) throw reactionsError ?? favoriteError;
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not load photo');
+      setError(errorMessage(err, 'Could not load photo'));
     } finally {
       setLoading(false);
     }
@@ -83,10 +89,12 @@ export default function PhotoDetailScreen() {
     if (!photoId) return;
     const next = !isFavorite;
     setIsFavorite(next);
+    setError(null);
     try {
       await setTimelineFavorite('photo', photoId, next);
-    } catch {
+    } catch (err) {
       setIsFavorite(!next);
+      setError(errorMessage(err, 'Could not update favorite'));
     }
   }
 
@@ -94,15 +102,21 @@ export default function PhotoDetailScreen() {
     if (!photoId || !session) return;
     try {
       if (myReaction === emoji) {
-        await supabase.from('presence_reactions').delete().eq('photo_id', photoId).eq('user_id', session.user.id);
+        const { error: deleteError } = await supabase
+          .from('presence_reactions')
+          .delete()
+          .eq('photo_id', photoId)
+          .eq('user_id', session.user.id);
+        if (deleteError) throw deleteError;
       } else {
-        await supabase
+        const { error: upsertError } = await supabase
           .from('presence_reactions')
           .upsert({ photo_id: photoId, user_id: session.user.id, emoji }, { onConflict: 'photo_id,user_id' });
+        if (upsertError) throw upsertError;
       }
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not react');
+      setError(errorMessage(err, 'Could not react'));
     }
   }
 
@@ -117,7 +131,7 @@ export default function PhotoDetailScreen() {
       setEditingCaption(false);
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not save caption');
+      setError(errorMessage(err, 'Could not save caption'));
     }
   }
 
@@ -133,9 +147,13 @@ export default function PhotoDetailScreen() {
         </Pressable>
       </View>
 
-      {loading || !photo ? (
+      {loading ? (
         <ThemedText type="default" themeColor="textSecondary" style={styles.loading}>
-          {loading ? 'Loading…' : 'Photo not found.'}
+          Loading…
+        </ThemedText>
+      ) : !photo ? (
+        <ThemedText type="default" themeColor={error ? 'destructive' : 'textSecondary'} style={styles.loading}>
+          {error ?? 'Photo not found.'}
         </ThemedText>
       ) : (
         <ScrollView contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 20 }]}>

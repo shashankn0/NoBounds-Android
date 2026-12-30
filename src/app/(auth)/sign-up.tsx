@@ -15,15 +15,19 @@ export default function SignUpScreen() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [needsConfirm, setNeedsConfirm] = useState(false);
 
-  // supabase sends a confirmation email; session context picks up the session once verified
+  // no session means the email needs confirming or already has an account
   async function onSubmit() {
     setError(null);
+    setNeedsConfirm(false);
     setLoading(true);
-    const { error: signUpError } = await supabase.auth.signUp({ email, password });
+    const { data, error: signUpError } = await supabase.auth.signUp({ email, password });
     setLoading(false);
     if (signUpError) {
       setError(signUpError.message);
+    } else if (!data.session) {
+      setNeedsConfirm(true);
     }
   }
 
@@ -49,6 +53,11 @@ export default function SignUpScreen() {
       {error ? (
         <ThemedText type="small" themeColor="destructive">
           {error}
+        </ThemedText>
+      ) : null}
+      {needsConfirm ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          If this email is new, we sent a link to confirm it. If you already have an account, sign in.
         </ThemedText>
       ) : null}
       <NBPrimaryButton title={loading ? 'Creating account…' : 'Sign up'} onPress={onSubmit} disabled={loading} />

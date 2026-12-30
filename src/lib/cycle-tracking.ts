@@ -50,7 +50,6 @@ export async function fetchPeriodLogs(): Promise<CyclePeriodLog[]> {
   return (data as CyclePeriodLog[]) ?? [];
 }
 
-// port of core/domain/cycletracking/cyclephasecalculator.swift — same day-range math, client-only
 export type CyclePhase = 'menstrual' | 'follicular' | 'ovulation' | 'luteal';
 export const CYCLE_PHASES: CyclePhase[] = ['menstrual', 'follicular', 'ovulation', 'luteal'];
 export const CYCLE_PHASE_LABEL: Record<CyclePhase, string> = {
@@ -91,7 +90,9 @@ function daysBetween(from: Date, to: Date): number {
   return Math.round((startOfDay(to).getTime() - startOfDay(from).getTime()) / 86_400_000);
 }
 
-// port of cyclephasecalculator.swift's snapshot(referenceDate:calendar:periodLogs:avgCycleLengthDays:avgPeriodLengthDays:)
+// shown when anchorPeriodStart is null, since the phase is then only a default
+export const NO_PHASE_TEXT = 'No phase to show until a period is logged.';
+
 export function calculateCyclePhase(
   referenceDate: Date,
   periodLogs: CyclePeriodLog[],
@@ -167,9 +168,7 @@ export function calculateCyclePhase(
   };
 }
 
-// port of cyclephasecalculator.swift's averageCycleLength — gaps between consecutive logged
-// starts, keeping only plausible (21-45 day) gaps; real history overrides the stored profile
-// average once someone has logged at least two periods
+// only keep plausible 21-45 day gaps; overrides stored profile average once 2+ periods exist
 export function averageCycleLength(periodLogs: CyclePeriodLog[]): number | null {
   if (periodLogs.length < 2) return null;
   const starts = periodLogs
@@ -186,8 +185,7 @@ export function averageCycleLength(periodLogs: CyclePeriodLog[]): number | null 
   return Math.round(gaps.reduce((sum, g) => sum + g, 0) / gaps.length);
 }
 
-// port of cyclephasecalculator.swift's projectedPeriodStarts — anchor itself is NOT included,
-// capped at 24 cycles forward, stops once past endDate
+// excludes anchor itself, caps at 24 cycles forward
 export function projectedPeriodStarts(anchor: Date, cycleLengthDays: number, endDate: Date): Date[] {
   const results: Date[] = [];
   let current = startOfDay(anchor);
@@ -203,7 +201,6 @@ function clamp01(value: number): number {
   return Math.min(1, Math.max(0, value));
 }
 
-// port of features/cycletracking/components/cyclecalendarmonthmodel.swift's CycleCalendarDayStyler
 export type CycleCalendarDayStyler = {
   isPeriodDay: (date: Date) => boolean;
   isPredictedPeriodDay: (date: Date) => boolean;
@@ -254,7 +251,6 @@ export function buildCalendarDayStyler(
   return { isPeriodDay, isPredictedPeriodDay, isFertileDay, hasPredictions: predictedRanges.length > 0 };
 }
 
-// port of cyclecalendarmonthmodel.swift's rolling window + grid layout
 export const CYCLE_CALENDAR_MONTHS_BACK = 6;
 export const CYCLE_CALENDAR_MONTHS_FORWARD = 6;
 export const CYCLE_CALENDAR_WEEKDAY_SYMBOLS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
@@ -274,7 +270,6 @@ export function cycleCalendarGridDays(monthStart: Date): (Date | null)[] {
   return cells;
 }
 
-// null if the caller has never opted in
 export async function fetchCycleProfile(): Promise<CycleTrackingProfile | null> {
   const { data: userData } = await supabase.auth.getUser();
   const userId = userData.user?.id;
@@ -325,10 +320,8 @@ export async function fetchDailyEntries(sinceDate: string): Promise<CycleDailyEn
   return (data as CycleDailyEntry[]) ?? [];
 }
 
-// partner reads: visibility is enforced server-side, so these just come back empty when the
-// partner hasn't shared that data — no client-side permission check needed to avoid an error.
-// profile/permissions/period logs are plain selects gated by RLS; daily entries must go through
-// the masked cycle_partner_daily_entries rpc because the table itself is now owner-only
+// partner visibility is enforced server-side via RLS, unshared reads return empty
+// daily entries require the masked cycle_partner_daily_entries rpc (table is owner-only)
 export async function fetchPartnerProfile(partnerUserId: string): Promise<CycleTrackingProfile | null> {
   const { data, error } = await supabase.from('cycle_tracking_profiles').select('*').eq('user_id', partnerUserId).maybeSingle();
   if (error) throw error;
@@ -357,7 +350,7 @@ export async function fetchPartnerDailyEntries(partnerUserId: string, sinceDate:
     p_since: sinceDate,
   });
   if (error) throw error;
-  // the rpc has no ORDER BY — newest first, same as the table query it replaces
+  // rpc has no ORDER BY, sort newest first
   return ((data as CycleDailyEntry[]) ?? []).sort((a, b) => b.entry_date.localeCompare(a.entry_date));
 }
 
@@ -379,8 +372,7 @@ export async function logPeriodStart(coupleId: string, periodStartDate: string):
   if (error) throw error;
 }
 
-// upserts today's (or any day's) mood/flow/symptoms together — pass only what changed,
-// undefined fields are left out of the write entirely so they don't overwrite existing values
+// undefined fields keep existing values instead of overwriting them with null
 export async function logDailyEntry(
   coupleId: string,
   entryDate: string,
@@ -390,12 +382,13 @@ export async function logDailyEntry(
   const userId = userData.user?.id;
   if (!userId) throw new Error('Not signed in');
 
-  const { data: existing } = await supabase
+  const { data: existing, error: existingError } = await supabase
     .from('cycle_daily_entries')
     .select('mood, flow_level, symptoms')
     .eq('user_id', userId)
     .eq('entry_date', entryDate)
     .maybeSingle();
+  if (existingError) throw existingError;
 
   const row = existing as { mood: CycleMood | null; flow_level: CycleFlowLevel | null; symptoms: CycleSymptom[] } | null;
 
@@ -414,8 +407,6 @@ export async function logDailyEntry(
   if (error) throw error;
 }
 
-// one row per user, created alongside cycle_tracking_profiles — upsert covers both first-time
-// creation (all false, the table's own defaults) and later toggles
 export async function upsertSharingPermissions(permissions: Partial<Omit<CycleSharingPermissions, 'user_id' | 'updated_at'>>): Promise<void> {
   const { data: userData } = await supabase.auth.getUser();
   const userId = userData.user?.id;
@@ -427,8 +418,7 @@ export async function upsertSharingPermissions(permissions: Partial<Omit<CycleSh
   if (error) throw error;
 }
 
-// mirrors instant_unlink_cycle_sharing() rpc: stops sharing, wipes permission flags, keeps
-// historical logs and the couple connection intact
+// stops sharing and resets permission flags while keeping logs and couple intact
 export async function instantUnlinkCycleSharing(): Promise<void> {
   const { error } = await supabase.rpc('instant_unlink_cycle_sharing');
   if (error) throw error;

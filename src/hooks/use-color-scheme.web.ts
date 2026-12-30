@@ -1,16 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
 import { useColorScheme as useRNColorScheme } from 'react-native';
 
-/**
- * To support static rendering, this value needs to be re-calculated on the client side for web
- */
-export function useColorScheme() {
-  const [hasHydrated, setHasHydrated] = useState(false);
+const neverChanges = () => () => {};
 
-  // flips true after the first client render, once we can trust the real value
-  useEffect(() => {
-    setHasHydrated(true);
-  }, []);
+export function useColorScheme() {
+  // false during SSR and first client pass to avoid hydration mismatch
+  const hasHydrated = useSyncExternalStore(neverChanges, () => true, () => false);
 
   const colorScheme = useRNColorScheme();
 
@@ -18,5 +13,5 @@ export function useColorScheme() {
     return colorScheme;
   }
 
-  return 'light'; // safe guess for the server-rendered pass
+  return 'light';
 }

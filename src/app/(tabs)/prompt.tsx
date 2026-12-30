@@ -27,8 +27,7 @@ import { useSession } from '@/contexts/session-context';
 import { useTheme } from '@/hooks/use-theme';
 import { CHAT_PAGE_SIZE, fetchChatPage, fetchWeeklyPrompt, localDateKey, sendMessage, type ChatMessage } from '@/lib/prompts';
 
-// the tab formerly called "Prompt" is now "Chat": one flat, imessage-style stream per couple.
-// prompts someone sent show as centered system bubbles; everything else is a normal bubble.
+// route stays named prompt, but this screen renders the Chat tab
 const POLL_INTERVAL_MS = 15_000;
 
 function mergeById(prev: ChatMessage[], incoming: ChatMessage[]): ChatMessage[] {
@@ -38,6 +37,14 @@ function mergeById(prev: ChatMessage[], incoming: ChatMessage[]): ChatMessage[] 
 }
 
 export default function ChatScreen() {
+  const { session, couple } = useSession();
+  const userId = session?.user.id ?? null;
+  const coupleId = couple?.id ?? null;
+  // remount per user and couple so old messages never carry over
+  return <CoupleChat key={`${userId}:${coupleId}`} />;
+}
+
+function CoupleChat() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { session, couple } = useSession();
@@ -111,7 +118,7 @@ export default function ChatScreen() {
       setMessages((prev) => mergeById(prev, page));
       setHasMore(page.length === CHAT_PAGE_SIZE);
     } catch {
-      // best-effort — keep whatever's already loaded
+      // keep loaded messages on pagination failure
     } finally {
       setLoadingMore(false);
     }
@@ -277,13 +284,12 @@ const styles = StyleSheet.create({
   loadingMore: { paddingVertical: 8 },
   errorText: { paddingHorizontal: 20, paddingBottom: 4 },
   promptColumn: { gap: 4 },
-  promptCaption: { textAlign: 'center', fontWeight: '600', fontSize: 11 }, // ios .caption2.semibold
+  promptCaption: { textAlign: 'center', fontWeight: '600', fontSize: 11 },
   photoColumn: { alignItems: 'flex-start', gap: 4 },
   photoColumnMine: { alignItems: 'flex-end' },
   photo: { width: 180, height: 180, borderRadius: 18, borderWidth: 1 },
   composerBar: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingTop: 8 },
   composerAddButton: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  // ios PromptComposeBar: 20pt-radius field, 12/8 padding, 32pt send arrow
   composerField: { flex: 1, borderRadius: 20, borderWidth: 1, paddingHorizontal: 12 },
   composerInput: { paddingVertical: 8, fontSize: 16 },
 });

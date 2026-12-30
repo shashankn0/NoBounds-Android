@@ -20,6 +20,7 @@ import {
   CYCLE_PHASE_LABEL,
   CYCLE_SEVERITY_LABEL,
   CYCLE_SYMPTOM_LABEL,
+  NO_PHASE_TEXT,
   averageCycleLength,
   calculateCyclePhase,
   fetchCycleProfile,
@@ -88,8 +89,7 @@ export default function CycleTrackingScreen() {
       }
 
       if (partnerId) {
-        // each field is independent, best-effort, like ios's per-field `try?` — one failing
-        // (network hiccup, a not-yet-shared permission) must never blank out the others
+        // independent settled fetches so one missing permission never blanks the rest
         const [pProfile, pPermissions, pLogs, pEntries] = await Promise.allSettled([
           fetchPartnerProfile(partnerId),
           fetchPartnerSharingPermissions(partnerId),
@@ -255,7 +255,13 @@ function MyCycleContent({
   return (
     <>
       <NBCard>
-        <CyclePhaseBar phase={snapshot.currentPhase} progress={snapshot.phaseProgress} />
+        {snapshot.anchorPeriodStart ? (
+          <CyclePhaseBar phase={snapshot.currentPhase} progress={snapshot.phaseProgress} />
+        ) : (
+          <ThemedText type="small" themeColor="textSecondary">
+            {NO_PHASE_TEXT}
+          </ThemedText>
+        )}
       </NBCard>
 
       <NBCard>
@@ -327,24 +333,34 @@ function PartnerCycleContent({
 
   return (
     <>
-      <NBCard>
-        <CyclePhaseBar phase={snapshot.currentPhase} progress={snapshot.phaseProgress} />
-      </NBCard>
+      {snapshot.anchorPeriodStart ? (
+        <>
+          <NBCard>
+            <CyclePhaseBar phase={snapshot.currentPhase} progress={snapshot.phaseProgress} />
+          </NBCard>
 
-      <NBCard style={styles.gapCard}>
-        <ThemedText type="smallBold">Support tips</ThemedText>
-        <ThemedText type="small" themeColor="textSecondary">
-          Ideas for today during the {CYCLE_PHASE_LABEL[snapshot.currentPhase].toLowerCase()} phase.
-        </ThemedText>
-        {cycleSupportTips(snapshot.currentPhase).map((tip) => (
-          <View key={tip} style={styles.tipRow}>
-            <Ionicons name="heart" size={13} color={theme.accent} style={styles.tipIcon} />
-            <ThemedText type="default" style={styles.tipText}>
-              {tip}
+          <NBCard style={styles.gapCard}>
+            <ThemedText type="smallBold">Support tips</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              Ideas for today during the {CYCLE_PHASE_LABEL[snapshot.currentPhase].toLowerCase()} phase.
             </ThemedText>
-          </View>
-        ))}
-      </NBCard>
+            {cycleSupportTips(snapshot.currentPhase).map((tip) => (
+              <View key={tip} style={styles.tipRow}>
+                <Ionicons name="heart" size={13} color={theme.accent} style={styles.tipIcon} />
+                <ThemedText type="default" style={styles.tipText}>
+                  {tip}
+                </ThemedText>
+              </View>
+            ))}
+          </NBCard>
+        </>
+      ) : (
+        <NBCard>
+          <ThemedText type="small" themeColor="textSecondary">
+            Your partner is sharing, but phase data is not visible yet.
+          </ThemedText>
+        </NBCard>
+      )}
 
       {permissions.share_period_dates && periodLogs.length > 0 ? (
         <NBCard>

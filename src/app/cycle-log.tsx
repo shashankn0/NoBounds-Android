@@ -38,7 +38,6 @@ const SYMPTOM_TYPES: CycleSymptomType[] = [
 ];
 const SYMPTOM_LABEL = CYCLE_SYMPTOM_LABEL;
 
-// port of features/cycletracking/components/cyclelogsheet.swift — mood/flow/symptoms for one day
 export default function CycleLogScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -59,6 +58,7 @@ export default function CycleLogScreen() {
   const [symptoms, setSymptoms] = useState<Partial<Record<CycleSymptomType, CycleSymptomSeverity>>>({});
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -70,6 +70,10 @@ export default function CycleLogScreen() {
         const bySymptom: Partial<Record<CycleSymptomType, CycleSymptomSeverity>> = {};
         for (const s of existing.symptoms) bySymptom[s.type] = s.severity;
         setSymptoms(bySymptom);
+      })
+      .catch(() => {
+        // saving a blank form would erase the entry that failed to load
+        if (!cancelled) setLoadFailed(true);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -113,9 +117,15 @@ export default function CycleLogScreen() {
         onLeftPress={() => router.back()}
         rightLabel={saving ? 'Saving…' : 'Save'}
         onRightPress={onSave}
-        rightDisabled={saving || loading}
+        rightDisabled={saving || loading || loadFailed}
       />
       <ScrollView contentContainerStyle={[styles.container, { paddingBottom: insets.bottom + 20 }]}>
+        {loadFailed ? (
+          <ThemedText type="small" themeColor="destructive">
+            Could not load this day. Go back and try again.
+          </ThemedText>
+        ) : null}
+
         <NBCard>
           <ThemedText type="small" themeColor="textSecondary">
             Date

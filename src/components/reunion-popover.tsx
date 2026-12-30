@@ -9,8 +9,6 @@ import { useTheme } from '@/hooks/use-theme';
 import { dateKey } from '@/lib/habits';
 import { fetchReunionDates, formatReunionDateRange, reunionStatus, updateReunionDates, type ReunionStatus } from '@/lib/reunion';
 
-// port of features/home/reunioncountdownpopover.swift — tapped from the "Paired with" header
-// label instead of navigating away, mirroring ios's .popover presentation
 export function ReunionPopover({
   visible,
   onClose,
@@ -34,11 +32,20 @@ export function ReunionPopover({
   const [includesEnd, setIncludesEnd] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // reset modal state during render on open so stale content never flashes
+  const openFor = visible ? coupleId : null;
+  const [lastOpenFor, setLastOpenFor] = useState<string | null>(null);
+  if (openFor !== lastOpenFor) {
+    setLastOpenFor(openFor);
+    if (openFor) {
+      setLoading(true);
+      setError(null);
+      setIsEditing(false);
+    }
+  }
+
   useEffect(() => {
     if (!visible) return;
-    setLoading(true);
-    setError(null);
-    setIsEditing(false);
     fetchReunionDates(coupleId)
       .then(({ startDate: s, endDate: e }) => {
         setStartDate(s);
@@ -48,7 +55,6 @@ export function ReunionPopover({
       .finally(() => setLoading(false));
   }, [visible, coupleId]);
 
-  // ios prepareDraftDates: start = the saved start (or today), end date toggled on only if one is saved
   function openEditor() {
     const today = dateKey(new Date());
     setDraftStart(startDate ?? today);
@@ -60,7 +66,6 @@ export function ReunionPopover({
 
   function onChangeStart(next: string) {
     setDraftStart(next);
-    // keep the range valid: the end can't precede the start
     if (draftEnd < next) setDraftEnd(next);
   }
 
@@ -229,13 +234,12 @@ const styles = StyleSheet.create({
   card: { width: 320, maxWidth: '88%', borderRadius: 16, borderWidth: 1, padding: 16 },
   subtitle: { marginTop: 2 },
   body: { marginTop: 14, gap: 8, alignItems: 'flex-start' },
-  // ios editForm: VStack spacing 12; the toggle label is .subheadline
   editForm: { marginTop: 14, gap: 12, alignSelf: 'stretch' },
   toggleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   toggleLabel: { fontSize: 14, lineHeight: 19 },
   editButtons: { flexDirection: 'row', gap: 12, alignSelf: 'stretch' },
   editButton: { flex: 1 },
   primaryButton: { marginTop: 4, alignSelf: 'stretch' },
-  countdownNumber: { fontSize: 32, lineHeight: 38, fontWeight: '700' }, // ios .largeTitle.bold
+  countdownNumber: { fontSize: 32, lineHeight: 38, fontWeight: '700' },
   editLink: { marginTop: 2 },
 });

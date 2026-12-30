@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CyclePhaseBar } from '@/components/cycle-phase-bar';
@@ -19,7 +19,7 @@ import { ThemedView } from '@/components/themed-view';
 import { BottomTabInset } from '@/constants/theme';
 import { useSession } from '@/contexts/session-context';
 import { useTheme } from '@/hooks/use-theme';
-import { calculateCyclePhase, fetchCycleProfile, fetchPeriodLogs, type CyclePhaseSnapshot } from '@/lib/cycle-tracking';
+import { NO_PHASE_TEXT, calculateCyclePhase, fetchCycleProfile, fetchPeriodLogs, type CyclePhaseSnapshot } from '@/lib/cycle-tracking';
 import type { CycleTrackingProfile, PresencePhoto, UserPet } from '@/lib/database-types';
 import {
   DEFAULT_EXTENSION_ENABLED,
@@ -43,8 +43,7 @@ import { fetchPets } from '@/lib/pets';
 import { getSignedUrl } from '@/lib/storage';
 import { supabase } from '@/lib/supabase';
 
-// how far back to fetch completions for streak math — plenty for the "🔥 N" badges without
-// pulling a couple's entire habit history on every home-tab focus
+// fetch 60 days so streak badges work without loading all history
 const STREAK_LOOKBACK_DAYS = 60;
 
 export default function HomeScreen() {
@@ -63,7 +62,6 @@ export default function HomeScreen() {
   const [extensionEnabled, setExtensionEnabled] = useState(DEFAULT_EXTENSION_ENABLED);
   const [extensionOrder, setExtensionOrder] = useState<ExtensionId[]>(EXTENSION_IDS);
 
-  // works solo pre-pairing and shows shared habits once merged
   const loadHabits = useCallback(async () => {
     try {
       const habitRows = await fetchHabits();
@@ -78,21 +76,18 @@ export default function HomeScreen() {
       setHabits(habitRows);
       setCompletions(completionRows);
     } catch {
-      // home's habit card is a summary — timeline shows the real error state
+      // summary card only, calendar shows errors
     }
   }, []);
 
   const currentUserId = session?.user.id ?? null;
   const partnerId = couple?.partnerId ?? null;
 
-  // resolves each habit against BOTH partners' completions — mine/yours/ours + either/both, plus
-  // the bound_streak/weeks_bound system habits' own status copy — mirrors ios's HabitsRepository
   const habitStatuses = useMemo<HabitDayStatus[]>(() => {
     if (!currentUserId) return [];
     return todaysDayStatuses(habits, completions, currentUserId, partnerId);
   }, [habits, completions, currentUserId, partnerId]);
 
-  // these cards are all couple-scoped — nothing to load solo
   const loadExtras = useCallback(async () => {
     if (!couple || !session) return;
     try {
@@ -122,12 +117,11 @@ export default function HomeScreen() {
         );
       }
     } catch {
-      // these are summary cards — each dedicated screen shows the real error state
+      // summary cards only, detail screens show errors
     }
   }, [couple, session]);
 
-  // refetch every time the tab regains focus, not just on mount — extension preferences too,
-  // since they can change on the extensions sheet without this screen remounting
+  // reload on focus so changes on the extensions sheet appear without remounting
   useFocusEffect(
     useCallback(() => {
       loadHabits();
@@ -138,25 +132,39 @@ export default function HomeScreen() {
   );
 
   async function onToggle(status: HabitDayStatus) {
-    await toggleHabitToday(status.habit.id, !status.myCompleted);
+    try {
+      await toggleHabitToday(status.habit.id, !status.myCompleted);
+    } catch {
+      Alert.alert('Could not update habit', 'Check your connection and try again.');
+      return;
+    }
     await loadHabits();
   }
 
-  // mirrors cycletrackinghomesection.swift's opt-in card — sharing permissions default all-off
   async function onEnableCycleSharing() {
     if (!session || !couple) return;
     setCycleOptingIn(true);
     try {
-      await supabase.from('cycle_tracking_profiles').insert({ user_id: session.user.id, couple_id: couple.id });
-      await supabase.from('cycle_sharing_permissions').insert({ user_id: session.user.id });
+      const { error: profileError } = await supabase
+        .from('cycle_tracking_profiles')
+        .insert({ user_id: session.user.id, couple_id: couple.id });
+      if (profileError && profileError.code !== '23505') {
+        Alert.alert('Could not turn on cycle sharing', 'Check your connection and try again.');
+        return;
+      }
+      const { error: permissionsError } = await supabase
+        .from('cycle_sharing_permissions')
+        .insert({ user_id: session.user.id });
+      if (permissionsError && permissionsError.code !== '23505') {
+        Alert.alert('Could not turn on cycle sharing', 'Check your connection and try again.');
+        return;
+      }
       await loadExtras();
     } finally {
       setCycleOptingIn(false);
     }
   }
 
-  // mirrors ios's HomePlaceholderView.extensionCard(for:): one card per enabled extension, in
-  // the order the extensions sheet persisted — couple-only, so solo users never see this loop
   function renderExtensionCard(id: ExtensionId) {
     switch (id) {
       case 'habits':
@@ -214,7 +222,13 @@ export default function HomeScreen() {
             </View>
             {cycleProfile && cyclePhase ? (
               <View style={styles.cardBody}>
-                <CyclePhaseBar phase={cyclePhase.currentPhase} progress={cyclePhase.phaseProgress} />
+                {cyclePhase.anchorPeriodStart ? (
+                  <CyclePhaseBar phase={cyclePhase.currentPhase} progress={cyclePhase.phaseProgress} />
+                ) : (
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {NO_PHASE_TEXT}
+                  </ThemedText>
+                )}
               </View>
             ) : (
               <ThemedText type="small" themeColor="textSecondary" style={styles.cardBody}>

@@ -16,20 +16,12 @@ type Point = { x: number; y: number };
 type PetPlayAreaProps = {
   pets: UserPet[];
   messageByUserId: Record<string, string | undefined>;
-  // owner user ids whose pet is napping because they haven't opened the app in 2h+ (ios's
-  // PetPresenceRule); night-rest hours are handled locally
+  // owners away 2h+ whose pets nap; night rest is checked locally
   awayUserIds?: Record<string, boolean>;
   onSelectPet: (pet: UserPet) => void;
 };
 
-// loosely based on ios's PetPlayAreaModel (pause, walk to a random point over smooth-stepped
-// frames, greet the other pet when close, chase a dropped toy) but paced slower/calmer than
-// ios's own 1.2-2.8s pause + 12fps walk, which read as too fast/constant on a phone-sized
-// play area. also adds a random chance to settle into a longer daytime nap between wanders
-// (paused sprite + "Zzz" bubble, reusing the same visual ios only uses for night/away naps)
-// — not something ios's own model does, called out here since it's a deliberate addition.
-// partner-presence napping is ported too: the play screen passes awayUserIds (from the
-// partner's profiles.last_opened_at), and an away owner's pet stops wandering and shows "Zzz".
+// slower pacing than iOS to suit a phone-sized area
 const STEPS = 24;
 const STEP_MS = 1000 / 9;
 const PAUSE_MIN_MS = 2600;
@@ -67,21 +59,19 @@ export function PetPlayArea({ pets, messageByUserId, awayUserIds = NO_AWAY, onSe
   const [toy, setToy] = useState<(Point & { id: number }) | null>(null);
   const [greetingPoint, setGreetingPoint] = useState<Point | null>(null);
   const [isNightRest] = useState(() => NIGHT_REST_HOURS.has(new Date().getHours()));
-  // the play tab stays mounted after you leave it; its wander/greeting loops must not keep running
+  // tabs stay mounted when blurred, pause wander loops off-screen
   const focused = useIsFocused();
 
-  // one "generation" number per pet — bumping it makes any in-flight loop for that pet notice
-  // it's been superseded (a new wander cycle, or a toy chase) and stop, even after an `await`
+  // per-pet generation token so superseded async wander loops exit after await
   const generationRef = useRef<Record<string, number>>({});
-  // whether a pet's wander loop is currently alive (a bumped generation alone can't say)
+  // tracks active wander loops separately from bumped generation counters
   const runningRef = useRef<Record<string, boolean>>({});
   const positionsRef = useRef(positions);
   const boundsRef = useRef(bounds);
   const isGreetingActiveRef = useRef(false);
   const greetingCooldownUntilRef = useRef(0);
 
-  // keep the ref mirrors in sync after each commit — the async wander/greeting/chase loops read
-  // these refs instead of `positions`/`bounds` state directly so they never see a stale closure
+  // ref mirrors let async wander loops read latest state without stale closures
   useEffect(() => {
     positionsRef.current = positions;
   }, [positions]);
@@ -166,7 +156,6 @@ export function PetPlayArea({ pets, messageByUserId, awayUserIds = NO_AWAY, onSe
       if (generationRef.current[petId] !== gen) return;
       if (isGreetingActiveRef.current) continue;
 
-      // sometimes settle down for a short rest instead of wandering off again
       if (Math.random() < DAYTIME_NAP_CHANCE) {
         setDaytimeSleep((prev) => ({ ...prev, [petId]: true }));
         await sleep(DAYTIME_NAP_MIN_MS + Math.random() * (DAYTIME_NAP_MAX_MS - DAYTIME_NAP_MIN_MS));
@@ -231,10 +220,11 @@ export function PetPlayArea({ pets, messageByUserId, awayUserIds = NO_AWAY, onSe
     setBounds({ width, height });
   }
 
-  // (re)seed positions and (re)start wander loops once bounds + the pet roster are known
   useEffect(() => {
     if (bounds.width === 0 || bounds.height === 0 || pets.length === 0) return;
 
+    // random initial spots need measured bounds before they can be set
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setPositions((prev) => {
       const next = { ...prev };
       for (const pet of pets) {
@@ -248,8 +238,6 @@ export function PetPlayArea({ pets, messageByUserId, awayUserIds = NO_AWAY, onSe
       return next;
     });
 
-    // resting (night hours, or the owner is away) stops that pet's loop; when it wakes up again the
-    // loop restarts — this effect re-runs whenever the away set changes
     for (const pet of pets) {
       const resting = !focused || isNightRest || !!awayUserIds[pet.user_id];
       if (resting) {
@@ -266,14 +254,12 @@ export function PetPlayArea({ pets, messageByUserId, awayUserIds = NO_AWAY, onSe
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focused, bounds.width, bounds.height, pets.map((p) => p.id).join(','), pets.map((p) => `${p.id}:${awayUserIds[p.user_id] ? 1 : 0}`).join(',')]);
 
-  // stop every loop on unmount
   useEffect(
     () => () => {
       for (const id of Object.keys(generationRef.current)) {
         generationRef.current[id] = (generationRef.current[id] ?? 0) + 1;
       }
-      // the loops above are now dead, so the seeding effect must be allowed to restart them
-      // (matters on a dev fast refresh, where refs survive but cleanups still run)
+      // clear running flags so fast refresh can restart loops while refs survive
       runningRef.current = {};
     },
     []
@@ -349,7 +335,6 @@ function PetEntity({
   const [burstId, setBurstId] = useState(0);
   const [burstVisible, setBurstVisible] = useState(false);
 
-  // mirrors ambientpetentity.swift's triggerReaction: a quick spring hop plus a heart burst
   function onTap() {
     hopOffset.value = withSequence(withSpring(-16, { damping: 8, stiffness: 300 }), withSpring(0, { damping: 10, stiffness: 220 }));
     setBurstId((id) => id + 1);
@@ -379,8 +364,6 @@ function PetEntity({
   );
 }
 
-// mirrors ambientpetentity.swift's HeartBurstView: 3 hearts fanned out, floating up and
-// fading over ~0.9s with a slight stagger
 function HeartBurst() {
   return (
     <View pointerEvents="none" style={styles.heartBurstWrap}>

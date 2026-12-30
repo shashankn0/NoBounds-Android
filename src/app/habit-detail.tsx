@@ -33,8 +33,6 @@ const RECENT_HISTORY_DAYS = 14;
 const SCOPE_LABEL: Record<HabitOwnerScope, string> = { mine: 'Mine', yours: "Partner's", ours: 'Ours' };
 const POLICY_LABEL: Record<HabitCompletionPolicy, string> = { either: 'Either partner', both: 'Both required' };
 
-// port of features/calendar/habitdetailview.swift — a single habit's status, today's row, and
-// a 14-day recent-history strip, reached by tapping a habit reminder notification
 export default function HabitDetailScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -92,7 +90,12 @@ export default function HabitDetailScreen() {
   }, [habit, completions, currentUserId, partnerId]);
 
   async function onToggleToday(status: HabitDayStatus) {
-    await setHabitCompletion(status.habit.id, status.dateKey, !status.myCompleted);
+    try {
+      await setHabitCompletion(status.habit.id, status.dateKey, !status.myCompleted);
+    } catch {
+      setError('Could not update habit');
+      return;
+    }
     await load();
   }
 

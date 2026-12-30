@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -16,16 +16,44 @@ import { uploadPrivate } from '@/lib/storage';
 
 const MAX_PHOTOS = 10;
 
+async function uploadPhoto(memoryId: string, photo: ImagePicker.ImagePickerAsset, sortOrder: number) {
+  const mimeType = photo.mimeType ?? 'image/jpeg';
+  const extension = mimeType.split('/')[1] ?? 'jpg';
+  const path = `${memoryId}/${Date.now()}-${sortOrder}.${extension}`;
+  await uploadPrivate('memory-photos', path, photo.uri, mimeType);
+  return path;
+}
+
+async function savePhotoRow(memoryId: string, path: string, sortOrder: number, isRetry: boolean) {
+  // a failed insert may still have been saved, with only its answer lost
+  if (isRetry) {
+    const { data, error } = await supabase.from('timeline_memory_photos').select('id').eq('storage_path', path);
+    if (error) throw error;
+    if (data.length > 0) return;
+  }
+  const { error } = await supabase
+    .from('timeline_memory_photos')
+    .insert({ memory_id: memoryId, storage_path: path, sort_order: sortOrder });
+  if (error) throw error;
+}
+
 export default function MemoryFormScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const { session, couple } = useSession();
-  // keeps the full picked asset (not just the uri) so the real mime type survives to upload time
+  const { session, couple, resolveCoupleId } = useSession();
+  // keep full asset so mimeType survives until upload
   const [photos, setPhotos] = useState<ImagePicker.ImagePickerAsset[]>([]);
   const [title, setTitle] = useState('');
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // set once the memory exists, so a photo retry does not save it twice
+  const [savedId, setSavedId] = useState<string | null>(null);
+  const uploadedPaths = useRef(new Map<string, string>());
+  const savedUris = useRef(new Set<string>());
+  const isLocked = saving || !!savedId;
+  // the pairing this draft was started under, updated once the user has been warned
+  const [draftCoupleId, setDraftCoupleId] = useState(couple?.id ?? null);
 
   async function onChoosePhotos() {
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -44,13 +72,56 @@ export default function MemoryFormScreen() {
     setSaving(true);
     setError(null);
 
-    // real timeline_memories is solo-capable (couple_id nullable), same pattern as habits —
-    // merges into the couple automatically once paired, so no need to gate saving on pairing
+    let memoryId = savedId;
+    if (!memoryId) {
+      memoryId = await saveMemory(session.user.id);
+      if (!memoryId) return;
+    }
+
+    for (let i = 0; i < photos.length; i++) {
+      const photo = photos[i];
+      if (savedUris.current.has(photo.uri)) continue;
+      try {
+        const uploadedPath = uploadedPaths.current.get(photo.uri);
+        const path = uploadedPath ?? (await uploadPhoto(memoryId, photo, i));
+        uploadedPaths.current.set(photo.uri, path);
+        await savePhotoRow(memoryId, path, i, !!uploadedPath);
+        savedUris.current.add(photo.uri);
+      } catch (err) {
+        setSaving(false);
+        setError(`Memory saved, but a photo failed: ${errorMessage(err, 'try again')}`);
+        return;
+      }
+    }
+
+    setSaving(false);
+    router.back();
+  }
+
+  // returns null after showing why nothing was saved
+  async function saveMemory(userId: string): Promise<string | null> {
+    let coupleId: string | null;
+    try {
+      coupleId = await resolveCoupleId();
+    } catch (err) {
+      setSaving(false);
+      setError(errorMessage(err, 'Could not check your pairing'));
+      return null;
+    }
+    // never share a draft that was started as private without asking
+    if (coupleId && coupleId !== draftCoupleId) {
+      setDraftCoupleId(coupleId);
+      setSaving(false);
+      setError('You are paired now, so this will be shared. Check it, then save again.');
+      return null;
+    }
+
+    // couple_id is nullable so solo users can save before pairing
     const { data: inserted, error: insertError } = await supabase
       .from('timeline_memories')
       .insert({
-        couple_id: couple?.id ?? null,
-        owner_user_id: session.user.id,
+        couple_id: coupleId,
+        owner_user_id: userId,
         title: title.trim(),
         body: notes.trim().length > 0 ? notes.trim() : null,
       })
@@ -60,31 +131,10 @@ export default function MemoryFormScreen() {
     if (insertError || !inserted) {
       setSaving(false);
       setError(insertError?.message ?? 'Could not save memory');
-      return;
+      return null;
     }
-
-    // real backend supports multiple photos per memory via a child table — upload every
-    // picked photo, not just the first
-    for (let i = 0; i < photos.length; i++) {
-      const photo = photos[i];
-      const mimeType = photo.mimeType ?? 'image/jpeg';
-      const extension = mimeType.split('/')[1] ?? 'jpg';
-      const path = `${inserted.id}/${Date.now()}-${i}.${extension}`;
-      try {
-        await uploadPrivate('memory-photos', path, photo.uri, mimeType);
-        const { error: photoError } = await supabase
-          .from('timeline_memory_photos')
-          .insert({ memory_id: inserted.id, storage_path: path, sort_order: i });
-        if (photoError) throw photoError;
-      } catch (err) {
-        setSaving(false);
-        setError(errorMessage(err, 'Memory saved, but a photo failed to upload'));
-        return;
-      }
-    }
-
-    setSaving(false);
-    router.back();
+    setSavedId(inserted.id);
+    return inserted.id;
   }
 
   return (
@@ -120,7 +170,8 @@ export default function MemoryFormScreen() {
 
         <Pressable
           onPress={onChoosePhotos}
-          style={[styles.chooseButton, { backgroundColor: theme.accentMuted + '33' }]}>
+          disabled={isLocked}
+          style={[styles.chooseButton, { backgroundColor: theme.accentMuted + '33' }, isLocked && { opacity: 0.5 }]}>
           <Ionicons name="images" size={18} color={theme.accent} />
           <ThemedText type="smallBold" themeColor="accent">
             Choose photos
@@ -139,6 +190,7 @@ export default function MemoryFormScreen() {
             placeholderTextColor={theme.textSecondary}
             value={title}
             onChangeText={setTitle}
+            editable={!isLocked}
             style={[styles.input, { color: theme.textPrimary }]}
           />
 
@@ -150,6 +202,7 @@ export default function MemoryFormScreen() {
             placeholderTextColor={theme.textSecondary}
             value={notes}
             onChangeText={setNotes}
+            editable={!isLocked}
             multiline
             style={[styles.input, styles.multilineInput, { color: theme.textPrimary }]}
           />

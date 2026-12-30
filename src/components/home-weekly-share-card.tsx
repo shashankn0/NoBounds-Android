@@ -24,8 +24,6 @@ function hostFor(url: string): string {
   }
 }
 
-// mirrors ios's HomeWeeklyShareCard: this week's share if either partner posted one, else a
-// deterministic default quote (same one for both of you until someone shares their own)
 export function HomeWeeklyShareCard({ coupleId, currentUserId }: { coupleId: string; currentUserId: string }) {
   const theme = useTheme();
   const [share, setShare] = useState<CoupleWeeklyShare | null>(null);
@@ -40,7 +38,7 @@ export function HomeWeeklyShareCard({ coupleId, currentUserId }: { coupleId: str
       setShare(currentShare);
       setDefaultQuote(pickWeeklyShareQuote(quotes, coupleId, currentWeekStartKey()));
     } catch {
-      // this is a home summary card — the full /weekly-share screen shows the real error state
+      // summary card only, /weekly-share shows errors
     } finally {
       setLoading(false);
     }
@@ -59,7 +57,7 @@ export function HomeWeeklyShareCard({ coupleId, currentUserId }: { coupleId: str
       await deleteWeeklyShare(share.id);
       setShare(null);
     } catch {
-      // best-effort — card just keeps showing the current share on failure
+      // keep current share on failure
     } finally {
       setRemoving(false);
     }
@@ -89,7 +87,7 @@ export function HomeWeeklyShareCard({ coupleId, currentUserId }: { coupleId: str
               {share.kind === 'quote' ? `“${share.body}”` : share.body}
             </ThemedText>
           ) : null}
-          {share.url ? (
+          {share.url && /^https?:\/\//i.test(share.url) ? (
             <Pressable onPress={() => Linking.openURL(share.url!)} style={styles.linkRow}>
               <Ionicons name="open-outline" size={13} color={theme.accent} />
               <ThemedText type="link" themeColor="accent" numberOfLines={1}>
