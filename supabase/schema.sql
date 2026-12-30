@@ -1,10 +1,7 @@
--- NoBounds-Android rough prototype schema
--- Paste this whole file into your Supabase project's SQL Editor and run it.
--- Safe to re-run any time — every table/column/policy/function statement is idempotent
--- (create table if not exists, add column if not exists, drop policy if exists + create policy,
--- create or replace function), so you don't need to wipe the project to pick up changes.
+-- do not run this file: old snapshot of the android prototype database, kept for reference
+-- the live database is shared with the ios app and has moved on since
+-- pairing, the merge function's permissions and prompts all work differently there now
 
--- ============ profiles ============
 create table if not exists public.profiles (
   id uuid primary key references auth.users (id) on delete cascade,
   display_name text not null default 'Someone',
@@ -27,7 +24,6 @@ drop policy if exists "profiles_insert_own" on public.profiles;
 create policy "profiles_insert_own" on public.profiles
   for insert with check (auth.uid() = id);
 
--- ============ user app settings (palette + appearance mode) ============
 create table if not exists public.user_app_settings (
   user_id uuid primary key references auth.users (id) on delete cascade,
   palette_id text not null default 'classic_rose',
@@ -48,7 +44,7 @@ drop policy if exists "user_app_settings_update_own" on public.user_app_settings
 create policy "user_app_settings_update_own" on public.user_app_settings
   for update using (user_id = auth.uid()) with check (user_id = auth.uid());
 
--- Bootstrap a profile row the first time a user signs in.
+-- bootstrap a profile row the first time a user signs in
 create or replace function public.ensure_own_profile()
 returns public.profiles
 language plpgsql
@@ -70,7 +66,6 @@ begin
 end;
 $$;
 
--- ============ pairing ============
 create table if not exists public.couples (
   id uuid primary key default gen_random_uuid(),
   created_at timestamptz not null default now()
@@ -156,7 +151,7 @@ drop policy if exists "couple_invites_select_own" on public.couple_invites;
 create policy "couple_invites_select_own" on public.couple_invites
   for select using (created_by = auth.uid());
 
--- Atomically create a pending invite for the caller (mirrors iOS create-couple-invite edge function).
+-- atomically create a pending invite for the caller (mirrors iOS create-couple-invite edge function)
 create or replace function public.create_couple_invite()
 returns public.couple_invites
 language plpgsql
@@ -186,7 +181,6 @@ begin
 end;
 $$;
 
--- ============ habits (solo-first: usable before pairing, merged into the couple on accept) ============
 create table if not exists public.habits (
   id uuid primary key default gen_random_uuid(),
   couple_id uuid references public.couples (id) on delete cascade,
@@ -268,7 +262,6 @@ drop policy if exists "habit_completions_delete" on public.habit_completions;
 create policy "habit_completions_delete" on public.habit_completions
   for delete using (user_id = auth.uid());
 
--- ============ solo -> couple merge ============
 create table if not exists public.couple_merge_runs (
   couple_id uuid primary key references public.couples (id) on delete cascade,
   inviter_user_id uuid not null,
@@ -282,7 +275,7 @@ drop policy if exists "couple_merge_runs_deny_all" on public.couple_merge_runs;
 create policy "couple_merge_runs_deny_all" on public.couple_merge_runs
   for all using (false) with check (false);
 
--- Re-scopes each partner's pre-pairing solo habits into the new couple. Idempotent — safe to call
+-- re-scopes each partner's pre-pairing solo habits into the new couple. Idempotent — safe to call
 -- more than once for the same couple. (Timeline memories aren't solo-capable yet; that's a later pass.)
 create or replace function public.perform_couple_merge(p_couple_id uuid, p_inviter_id uuid, p_acceptor_id uuid)
 returns void
@@ -304,7 +297,7 @@ begin
 end;
 $$;
 
--- Atomically accept an invite by code (mirrors iOS accept-couple-invite edge function).
+-- atomically accept an invite by code (mirrors iOS accept-couple-invite edge function)
 create or replace function public.accept_couple_invite(invite_code text)
 returns uuid
 language plpgsql
@@ -346,7 +339,6 @@ begin
 end;
 $$;
 
--- ============ daily prompts ============
 create table if not exists public.prompt_templates (
   id uuid primary key default gen_random_uuid(),
   text text not null unique
@@ -411,7 +403,7 @@ create policy "prompt_answers_insert_own" on public.prompt_answers
     )
   );
 
--- Get-or-create today's prompt for the caller's couple.
+-- get or create today's prompt for the caller's couple
 create or replace function public.get_or_create_todays_prompt()
 returns public.couple_daily_prompts
 language plpgsql
@@ -448,7 +440,6 @@ begin
 end;
 $$;
 
--- ============ timeline ============
 create table if not exists public.memories (
   id uuid primary key default gen_random_uuid(),
   couple_id uuid not null references public.couples (id) on delete cascade,
@@ -472,7 +463,6 @@ drop policy if exists "memories_insert_couple" on public.memories;
 create policy "memories_insert_couple" on public.memories
   for insert with check (public.is_couple_member(couple_id) and author_id = auth.uid());
 
--- ============ timeline: unified feed (mirrors iOS's timeline_feed RPC) ============
 -- presence_photos: written to by Bound (PhotosScreen's onSend) on capture or library pick.
 create table if not exists public.presence_photos (
   id uuid primary key default gen_random_uuid(),
@@ -560,7 +550,7 @@ drop policy if exists "timeline_favorites_delete_own" on public.timeline_favorit
 create policy "timeline_favorites_delete_own" on public.timeline_favorites
   for delete using (user_id = auth.uid());
 
--- Unions memories/photos/prompts/milestones into one sorted, cursor-paginated feed — same shape
+-- unions memories, photos, prompts, and milestones into one sorted, cursor-paginated feed — same shape
 -- and rules as iOS's `timeline_feed` RPC:
 --   * item_types = null means "no type filter", but milestones are excluded from that unfiltered
 --     view (and from every filter except an explicit milestone filter) — matching iOS's
@@ -659,7 +649,6 @@ begin
 end;
 $$;
 
--- ============ flashcards (Play tab language games) ============
 -- content is read-only for clients; mirrors iOS's flashcard_decks/flashcard_cards catalog.
 create table if not exists public.flashcard_decks (
   id uuid primary key default gen_random_uuid(),
@@ -1107,20 +1096,19 @@ create policy "flashcard_progress_delete_own" on public.flashcard_progress
   for delete to authenticated using (user_id = auth.uid());
 
 
--- ============ storage: private buckets + signed URLs + path-based ownership ============
--- Note: storage.objects/storage.buckets live in the `storage` schema, not `public` — if you ever
+-- storage.objects/storage.buckets live in the `storage` schema, not `public` — if you ever
 -- reset with `drop schema public cascade`, these survive and this section alone stays re-runnable.
 --
--- Mirrors the real NoBounds iOS storage model: four private buckets (no public URLs — every
+-- mirrors the real NoBounds iOS storage model: four private buckets (no public URLs — every
 -- read goes through a short-lived signed URL, generated client-side via
 -- supabase.storage.from(bucket).createSignedUrl()), a 5MB size cap + image-only mime allowlist
 -- enforced by the bucket itself, and RLS that re-derives the owning user/couple/memory from the
 -- file's own path (its first path segment) rather than trusting "any authenticated user".
 --
--- Path convention: avatars/{userId}/{file}, presence/{coupleId}/{file},
+-- path convention: avatars/{userId}/{file}, presence/{coupleId}/{file},
 -- memory-photos/{memoryId}/{file}, prompt-photos/{coupleId}/{file}.
 --
--- The `on conflict ... do update set public = false, ...` on every insert below doubles as a
+-- the `on conflict ... do update set public = false, ...` on every insert below doubles as a
 -- standing hardening check: re-running this file always forces these buckets back to private
 -- with the right limits, even if something toggled them in the dashboard.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
@@ -1134,7 +1122,7 @@ on conflict (id) do update set
   file_size_limit = excluded.file_size_limit,
   allowed_mime_types = excluded.allowed_mime_types;
 
--- Extracts the owning ID from an object's path (its first "folder" segment). One shared helper
+-- extracts the owning ID from an object's path (its first "folder" segment). One shared helper
 -- for all four buckets — iOS has three near-identical, separately-named versions of this same
 -- one-liner; this is the same logic, DRY'd into one.
 create or replace function public.storage_owner_id(object_name text)
@@ -1145,7 +1133,7 @@ as $$
   select nullif((storage.foldername(object_name))[1], '')::uuid;
 $$;
 
--- Does the caller belong to a couple that has this memory?
+-- does the caller belong to a couple that has this memory?
 create or replace function public.can_access_memory(p_memory_id uuid)
 returns boolean
 language sql
@@ -1201,7 +1189,6 @@ create policy "memory_photos_access" on storage.objects
   for all using (bucket_id = 'memory-photos' and public.can_access_memory(public.storage_owner_id(name)))
   with check (bucket_id = 'memory-photos' and public.can_access_memory(public.storage_owner_id(name)));
 
--- ============ grants ============
 -- rls policies only decide which rows a role can touch — the role also needs the underlying
 -- table/column grant, or postgres rejects the query before rls even runs ("permission denied
 -- for table x"). this makes sure every table above is fully readable/writable by authenticated
