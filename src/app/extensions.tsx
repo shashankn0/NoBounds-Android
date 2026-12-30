@@ -76,9 +76,7 @@ const EXTENSIONS: ExtensionRow[] = [
   },
 ];
 
-// where a dragged row's finger position would land among the OTHER rows' natural (non-dragged)
-// stacking — returns an index directly usable as the splice-insert position once the dragged
-// row is pulled out of `order`
+// target index among non-dragged rows for splicing the moved item back into order
 function hoverIndex(order: ExtensionId[], rowHeights: Record<string, number>, draggedId: string, centerY: number): number {
   'worklet';
   const others = order.filter((id) => id !== draggedId);

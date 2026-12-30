@@ -4,7 +4,6 @@ import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 import { CYCLE_PHASE_LABEL, CYCLE_PHASES, type CyclePhase } from '@/lib/cycle-tracking';
 
-// mirrors features/cycletracking/components/cyclephaseprogressbar.swift
 export function CyclePhaseBar({ phase, progress }: { phase: CyclePhase; progress: number }) {
   const theme = useTheme();
   const fillColor = PHASE_COLOR[phase](theme.accent);
@@ -34,7 +33,6 @@ export function CyclePhaseBar({ phase, progress }: { phase: CyclePhase; progress
   );
 }
 
-// no dedicated per-phase tokens on android yet — accent for menstrual, plain shades for the rest
 const PHASE_COLOR: Record<CyclePhase, (accent: string) => string> = {
   menstrual: (accent) => accent,
   follicular: () => '#7CA9E8',

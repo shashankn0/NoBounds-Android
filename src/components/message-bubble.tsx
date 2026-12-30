@@ -6,8 +6,6 @@ import { useTheme } from '@/hooks/use-theme';
 
 export type MessageBubbleAlignment = 'leading' | 'trailing' | 'center';
 
-// port of features/prompt/components/messagebubbleview.swift — the shared chat-bubble shell
-// used by prompt questions (center/system), answers (leading/trailing), and free-form messages
 export function MessageBubble({
   text,
   alignment,
@@ -67,7 +65,7 @@ const styles = StyleSheet.create({
   bubbleCenter: { maxWidth: '100%' },
   bubbleTrailing: { alignSelf: 'flex-end' },
   text: { fontSize: 16, lineHeight: 21, flexShrink: 1 },
-  // roboto runs wider than ios's font, so system bubbles drop a point to keep the same line breaks
+  // 1pt smaller so wider Roboto wraps like the iOS font
   textCenter: { textAlign: 'center', fontSize: 15 },
   accessory: { fontWeight: '600' },
 });

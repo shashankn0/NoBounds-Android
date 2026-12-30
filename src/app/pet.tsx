@@ -18,7 +18,6 @@ import { isPetSpeciesKey, PET_SPECIES, PET_SPECIES_OPTIONS, previewScaleFor, pro
 import { fetchPets, petMood, recordPetCare } from '@/lib/pets';
 import { errorMessage, supabase } from '@/lib/supabase';
 
-// mirrors mockpetrepository.swift's bio normalization: trimmed, empty string becomes null
 function normalizedBio(bio: string): string | null {
   const trimmed = bio.trim();
   return trimmed.length === 0 ? null : trimmed;
@@ -33,18 +32,15 @@ export default function PetScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // adopt form state
   const [name, setName] = useState('');
   const [bio, setBio] = useState('');
   const [species, setSpecies] = useState<PetSpeciesKey>('dog_1');
   const [saving, setSaving] = useState(false);
 
-  // editable-name/bio state for an already-adopted pet
   const [editName, setEditName] = useState('');
   const [editBio, setEditBio] = useState('');
   const [editSaving, setEditSaving] = useState(false);
 
-  // which care action is in flight, if any — either partner can feed/play with either pet
   const [caring, setCaring] = useState<'feed' | 'play' | null>(null);
 
   const load = useCallback(async () => {
@@ -158,7 +154,6 @@ export default function PetScreen() {
     );
   }
 
-  // no petId requested and I haven't adopted yet -> show the adopt flow
   if (!viewedPet && !petId) {
     return (
       <ThemedView style={styles.container}>

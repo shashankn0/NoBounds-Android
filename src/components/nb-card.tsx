@@ -5,9 +5,7 @@ import { useTheme } from '@/hooks/use-theme';
 
 type NBCardProps = ViewProps & { elevated?: boolean };
 
-// mirrors ../nobounds/nobounds/core/ui/nbcard.swift: 16pt padding, 16pt radius, hairline border, soft shadow.
-// the standard card shell used across almost every screen. like ios, the shadow is light-mode only —
-// on dark backgrounds it reads as dirt and the border carries the separation instead.
+// light-mode shadow only: dark mode uses the border for separation
 export function NBCard({ style, elevated = false, ...rest }: NBCardProps) {
   const theme = useTheme();
   const { isDark } = usePalette();

@@ -14,19 +14,11 @@ type FormHeaderProps = {
   rightLabel?: string;
   onRightPress?: () => void;
   rightDisabled?: boolean;
-  // custom content for the right side (e.g. a compound "+ | Done" pill) — overrides rightLabel
+  // overrides rightLabel when provided
   rightSlot?: ReactNode;
-  // 'left' left-aligns the title (matches ios's inline nav bar title, which sits at the
-  // leading edge next to a leading toolbar item) instead of the default centered one, and
-  // drops the empty leading spacer when there's no left pill. Still the same small bold
-  // single-line style as centered — ios's `.navigationBarTitleDisplayMode(.inline)` is not
-  // the large-title style.
   titleAlign?: 'center' | 'left';
 };
 
-// mirrors the modal-sheet nav bar used across createentrysheet/creatememoryview/extensionsview:
-// a pill button on each side, bold centered title. custom (not the native stack header) so the
-// pill styling matches exactly.
 export function FormHeader({
   title,
   leftLabel,

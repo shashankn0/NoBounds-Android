@@ -5,8 +5,6 @@ import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 import { TODO_COLORS, todoColorHex, todoColorLabel, type TodoColor } from '@/lib/todos';
 
-// port of features/todos/todocolorpicker.swift's TodoColorPicker — a swatch row for tagging a
-// task with a color; the first (crossed-out) swatch clears it
 export function TodoColorPicker({ selection, onChange }: { selection: TodoColor | null; onChange: (color: TodoColor | null) => void }) {
   const theme = useTheme();
 
@@ -52,8 +50,6 @@ function Swatch({
   );
 }
 
-// port of features/todos/todocolorpicker.swift's TodoColorLabel — read-only dot + name, used for
-// the partner's tasks
 export function TodoColorLabel({ color }: { color: TodoColor | null }) {
   if (!color) {
     return (

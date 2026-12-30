@@ -16,10 +16,9 @@ SplashScreen.preventAutoHideAsync();
 function RootNavigator() {
   const { isLoading, session, appSettings } = useSession();
   const { isDark, colors, setPaletteId, setAppearanceMode } = usePalette();
-  const hasHydratedPalette = useRef(false); // only pull the saved theme once per session
+  const hasHydratedPalette = useRef(false);
 
-  // pull the user's saved palette/appearance mode down from supabase once per session, so a
-  // local device switch doesn't get clobbered on every re-render.
+  // hydrate saved theme once per session so local changes aren't overwritten
   useEffect(() => {
     if (!appSettings || hasHydratedPalette.current) return;
     hasHydratedPalette.current = true;
@@ -29,14 +28,12 @@ function RootNavigator() {
     setAppearanceMode(appSettings.appearance_mode);
   }, [appSettings, setPaletteId, setAppearanceMode]);
 
-  // reset the hydration flag on sign-out, so the next sign-in re-hydrates
   useEffect(() => {
     if (!session) {
       hasHydratedPalette.current = false;
     }
   }, [session]);
 
-  // maps our palette tokens onto expo-router's nav theme (header/tab bar chrome)
   const navTheme = useMemo<Theme>(() => {
     const base = isDark ? DarkTheme : DefaultTheme;
     return {
@@ -58,7 +55,6 @@ function RootNavigator() {
     }
   }, [isLoading]);
 
-  // android push: register the FCM token once signed in and route taps on system notifications
   const userId = session?.user.id ?? null;
   useEffect(() => {
     if (!userId || isLoading) return;
@@ -71,9 +67,7 @@ function RootNavigator() {
     };
   }, [userId, isLoading]);
 
-  // stamp profiles.last_opened_at on launch, on every return to the foreground, and every 15 min
-  // while the app stays open — the partner's play area (ios and android) puts your pet to sleep
-  // if this goes stale for 2h
+  // refresh last_opened_at every 15 min; partner's pet naps after 2h stale
   useEffect(() => {
     if (!userId || isLoading) return;
     markAppOpened(userId);
@@ -90,17 +84,15 @@ function RootNavigator() {
   }, [userId, isLoading]);
 
   if (isLoading) {
-    return null; // splash stays up until session/theme are ready
+    return null;
   }
 
   return (
     <ThemeProvider value={navTheme}>
       <Stack screenOptions={{ headerShown: false }}>
-        {/* signed out -> onboarding/auth only */}
         <Stack.Protected guard={!session}>
           <Stack.Screen name="(auth)" />
         </Stack.Protected>
-        {/* signed in -> main tabs + every modal/detail screen */}
         <Stack.Protected guard={!!session}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="pairing" options={{ presentation: 'modal', headerShown: false }} />

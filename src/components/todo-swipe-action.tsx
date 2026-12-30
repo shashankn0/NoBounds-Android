@@ -3,8 +3,6 @@ import { Pressable, StyleSheet } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 
-// a single full-height colored swipe action (delete on my rows, remind on the partner's) —
-// shared between the list and the item-detail subtasks section
 export function TodoSwipeAction({
   color,
   icon,

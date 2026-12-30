@@ -18,8 +18,6 @@ const MODES: { id: DateIdeaMode; label: string }[] = [
   { id: 'virtual', label: 'Virtual' },
   { id: 'in_person', label: 'In person' },
 ];
-// icons match ios's DateIdeaCategory.systemImageName (fork.knife / figure.hiking / sofa.fill /
-// paintbrush.fill / gamecontroller.fill) — same catalog as the metadata chips on the browse screen
 const CATEGORIES: { id: DateIdeaCategory; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
   { id: 'food', label: 'Food', icon: 'restaurant' },
   { id: 'adventure', label: 'Adventure', icon: 'walk' },
@@ -46,7 +44,6 @@ const TIMES: { id: TimeOfDay; label: string }[] = [
   { id: 'any', label: 'Anytime' },
 ];
 
-// mirrors ios's durationLabel(_:) on CreateDateIdeaSheet
 function durationLabel(minutes: number): string {
   if (minutes < 60) return `${minutes} min`;
   const hours = Math.floor(minutes / 60);
@@ -56,7 +53,6 @@ function durationLabel(minutes: number): string {
 }
 const DURATION_OPTIONS = DURATIONS.map((minutes) => ({ id: String(minutes), label: durationLabel(minutes) }));
 
-// port of features/dateideas/createdateideasheet.swift
 export default function DateIdeaFormScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();

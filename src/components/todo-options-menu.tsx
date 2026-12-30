@@ -6,10 +6,6 @@ import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 import { TODO_SORT_OPTIONS, type TodoSortOption } from '@/lib/todos';
 
-// port of features/todos/todolistoptionsmenu.swift's "…" toolbar menu: sort order (a submenu,
-// collapsed until tapped — mirrors ios's nested Picker(.menu) rather than listing every option
-// up front), show/hide completed, calendar sync, and (on my own list) clearing completed tasks.
-// rows use the app's accent color, same as ios's rows inheriting the root .tint(accent).
 export function TodoOptionsMenu({
   sortOption,
   onChangeSort,

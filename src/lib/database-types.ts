@@ -1,9 +1,5 @@
-// row types for every table on the real nobounds backend (source: ../nobounds/supabase/migrations),
-// not just the ones the app currently has screens for. kept in one file as a single source of
-// truth for what the real schema actually looks like, grouped in the same order as the
-// migrations that created them. see src/lib/*.ts for the fetch/write functions that use these.
+// database row types (to-do types live in src/lib/todos.ts)
 
-// ============ core accounts ============
 export type Profile = {
   id: string;
   display_name: string | null;
@@ -24,7 +20,6 @@ export type UserAppSettings = {
   updated_at: string;
 };
 
-// ============ pairing ============
 export type CoupleInviteStatus = 'pending' | 'accepted' | 'expired' | 'revoked' | 'superseded';
 
 export type Couple = {
@@ -57,9 +52,6 @@ export type CoupleInvite = {
   updated_at: string;
 };
 
-// couple_merge_runs: service-role only, no client select policy — type kept for completeness only
-
-// ============ habits ============
 export type HabitOwnerScope = 'mine' | 'yours' | 'ours';
 export type HabitCompletionPolicy = 'either' | 'both';
 export type HabitKind = 'standard' | 'weeks_bound' | 'bound_streak';
@@ -89,7 +81,6 @@ export type HabitCompletion = {
   linked_memory_id: string | null;
 };
 
-// ============ timeline ============
 export type TimelineMemory = {
   id: string;
   couple_id: string | null;
@@ -139,7 +130,6 @@ export type TimelineMilestone = {
   created_at: string;
 };
 
-// row shape returned by the real timeline_feed(...) rpc
 export type TimelineFeedRow = {
   item_type: 'memory' | 'gratitude' | 'photo' | 'prompt' | 'milestone';
   item_id: string;
@@ -154,9 +144,6 @@ export type TimelineFeedRow = {
   cursor_item_id: string;
 };
 
-// ============ chat / prompts ============
-// production schema: chat is a flat couple-scoped stream in prompt_messages (the old
-// couple_daily_prompts / prompt_answers / prompt_reactions / prompt_replies tables are gone)
 export type PromptTemplate = {
   id: string;
   body: string;
@@ -186,7 +173,6 @@ export type CoupleWeeklyPrompt = {
   created_at: string;
 };
 
-// ============ presence / bound ============
 export type PresenceCaptureSource = 'camera' | 'library';
 
 export type PresencePhoto = {
@@ -202,7 +188,7 @@ export type PresencePhoto = {
   capture_source: PresenceCaptureSource;
 };
 
-// cache table, trigger-maintained — select-only for clients, never written to directly
+// trigger-maintained cache table, select-only for clients
 export type CouplePresenceLatest = {
   couple_id: string;
   user_id: string;
@@ -218,7 +204,6 @@ export type PresenceReaction = {
   created_at: string;
 };
 
-// ============ notifications ============
 export type NotificationType =
   | 'prompt_unanswered'
   | 'presence_new_photo'
@@ -253,8 +238,7 @@ export type AppNotification = {
   created_at: string;
 };
 
-// apns-only on the real backend — there is no fcm/android column here yet, so this table
-// can't actually register an android push token as-is (see the android push-notifications plan)
+// iOS APNs token table; Android uses android_push_tokens
 export type PushDeviceToken = {
   id: string;
   user_id: string;
@@ -264,7 +248,6 @@ export type PushDeviceToken = {
   updated_at: string;
 };
 
-// ============ pets / play area ============
 export type UserPet = {
   id: string;
   user_id: string;
@@ -286,9 +269,7 @@ export type PetMessage = {
   created_at: string;
 };
 
-// ============ cycle tracking ============
-// exact values confirmed against the real check constraint + matching swift enums —
-// see supabase/migrations/20260625140000_cycle_tracking.sql and core/domain/cycletracking/cyclemodels.swift
+// values match the database check constraints
 export type CycleFlowLevel = 'none' | 'light' | 'medium' | 'heavy';
 export type CycleMood = 'happy' | 'calm' | 'anxious' | 'irritable' | 'sad' | 'energetic' | 'tired';
 export type CycleSymptomType =
@@ -345,11 +326,9 @@ export type CycleDailyEntry = {
   updated_at: string;
 };
 
-// masked partner-read row shape from the cycle_partner_daily_entries(...) rpc — fields the
-// owner hasn't shared come back null rather than being filtered out row-by-row
+// masked partner rpc shape where unshared fields come back null
 export type CyclePartnerDailyEntry = CycleDailyEntry;
 
-// ============ feedback / analytics (both write-only from the client — no select policy) ============
 export type UserFeedback = {
   id: string;
   user_id: string;
@@ -382,7 +361,6 @@ export type FunnelEvent = {
   created_at: string;
 };
 
-// ============ flashcards ============
 export type FlashcardLanguage = 'spanish' | 'japanese';
 export type FlashcardMastery = 'new' | 'practice' | 'solid';
 
@@ -417,7 +395,6 @@ export type FlashcardProgress = {
   updated_at: string;
 };
 
-// ============ date ideas ============
 export type DateIdeaCategory = 'food' | 'adventure' | 'cozy' | 'creative' | 'games';
 export type DateIdeaMode = 'virtual' | 'in_person';
 export type CostLevel = 'free' | 'low' | 'medium' | 'high';
@@ -455,8 +432,7 @@ export type CoupleDateIdea = {
   updated_at: string;
 };
 
-// exactly one of template_id/couple_idea_id is set — a star against either a curated or
-// couple-authored idea
+// exactly one of template_id or couple_idea_id is non-null
 export type DateIdeaStar = {
   id: string;
   couple_id: string;
@@ -465,7 +441,6 @@ export type DateIdeaStar = {
   couple_idea_id: string | null;
 };
 
-// ============ important dates ============
 export type ImportantDate = {
   id: string;
   couple_id: string | null;
@@ -479,7 +454,6 @@ export type ImportantDate = {
   merged_at: string | null;
 };
 
-// ============ gift ideas ============
 export type GiftKind = 'gift' | 'act_of_service';
 export type GiftRecipient = 'boy' | 'girl' | 'other';
 
@@ -508,7 +482,6 @@ export type CoupleGiftIdea = {
   updated_at: string;
 };
 
-// ============ weekly share ============
 export type WeeklyShareKind = 'message' | 'quote' | 'link';
 
 export type WeeklyShareQuote = {

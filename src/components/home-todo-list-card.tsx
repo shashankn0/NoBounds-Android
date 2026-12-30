@@ -13,9 +13,6 @@ import { buildTodoSections, completedSubtaskCount, fetchTodoItems, setTodoComple
 
 const MAX_VISIBLE_TASKS = 3;
 
-// port of features/todos/hometodolistcard.swift — open-task counts for both partners, the next
-// few of your own tasks with checkboxes, and entry into the full list. only rendered when the
-// to-do extension is enabled (see extension-preferences.ts's default-off 'todo-list' entry).
 export function HomeTodoListCard({
   coupleId,
   currentUserId,

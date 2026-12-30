@@ -37,8 +37,7 @@ import {
 
 const RELOAD_DEBOUNCE_MS = 300;
 
-// where a dragged row's finger position would land among the other open rows — same approach
-// as extensions.tsx's hoverIndex, reused here for the "Reorder" mode's manual sort
+// target index among non-dragged open rows for splicing the moved item
 function hoverIndex(order: string[], rowHeights: Record<string, number>, draggedId: string, centerY: number): number {
   'worklet';
   const others = order.filter((id) => id !== draggedId);
@@ -60,10 +59,6 @@ function moveInPlace(ids: string[], from: number, to: number): string[] {
   return next;
 }
 
-// port of features/todos/todolistview.swift — segmented "You / Partner" lists, open and
-// completed sections, swipe-to-delete (mine) / swipe-to-remind (partner), drag-to-reorder, and a
-// quick-add bar. the partner's list is read-only apart from swipe-to-remind. calendar sync isn't
-// ported (no Google/Apple calendar access wired up on android yet), so that menu row is omitted.
 export default function TodoListScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -97,7 +92,6 @@ export default function TodoListScreen() {
       try {
         const rows = await fetchTodoItems(coupleId);
         setItems(rows);
-        // once the first load lands, jump straight to the task named by a push/deep link
         if (full && !hasOpenedInitialTask.current && initialTaskId && currentUserId) {
           const location = locateTodo(initialTaskId, rows, currentUserId);
           if (location) {
@@ -121,7 +115,7 @@ export default function TodoListScreen() {
       load(true);
 
       if (!coupleId) return;
-      // realtime: coalesce bursts of change events (a reorder touches every row) into one reload
+      // debounce realtime bursts since a reorder updates every row
       let reloadTimer: ReturnType<typeof setTimeout> | null = null;
       const unsubscribe = subscribeTodoChanges(coupleId, (event) => {
         if (event.type === 'deleted') {
@@ -139,7 +133,6 @@ export default function TodoListScreen() {
     }, [load, coupleId])
   );
 
-  // a silent refresh on returning to the foreground, like ios's scenePhase handling
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') load(false);

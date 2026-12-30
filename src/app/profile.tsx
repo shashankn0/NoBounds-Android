@@ -31,7 +31,6 @@ export default function ProfileScreen() {
   const [avatarError, setAvatarError] = useState<string | null>(null);
 
   const partnerLabel = couple?.partnerName?.trim() || 'Partner';
-  // the selected photo always sits on the left, the other on the right — matches ios
   const leadingAvatarUrl = avatarSource === 'partner' ? partnerAvatarUrl : myAvatarUrl;
   const trailingAvatarUrl = avatarSource === 'partner' ? myAvatarUrl : partnerAvatarUrl;
 
@@ -47,10 +46,10 @@ export default function ProfileScreen() {
     setAvatarError(null);
     try {
       const asset = result.assets[0];
-      // use the picked file's real mime type — screenshots/gallery photos aren't always jpeg
+      // preserve picked mimeType since gallery photos aren't always jpeg
       const mimeType = asset.mimeType ?? 'image/jpeg';
       const extension = mimeType.split('/')[1] ?? 'jpg';
-      // path convention avatars/{userId}/{file} matches the avatars_write_own rls policy
+      // path must be avatars/{userId}/{file} to satisfy the avatars_write_own RLS policy
       const path = `${session.user.id}/${Date.now()}.${extension}`;
       await uploadPrivate('avatars', path, asset.uri, mimeType);
       const { error: updateError } = await supabase
@@ -66,7 +65,6 @@ export default function ProfileScreen() {
     }
   }
 
-  // saves straight to the profiles row — no local-only draft state
   async function onSaveName() {
     if (!session || name.trim().length === 0) return;
     setSaving(true);
@@ -204,7 +202,6 @@ function AvatarCircle({ url, size, theme }: { url: string | null; size: number; 
 
 const styles = StyleSheet.create({
   container: { padding: 20, gap: 16 },
-  // ios profileInfoRow: .caption.semibold label over a .body value
   infoLabel: { fontWeight: '600' },
   avatarSection: { alignItems: 'center', gap: 8, marginBottom: 4 },
   avatarPlaceholder: { alignItems: 'center', justifyContent: 'center' },
@@ -217,5 +214,5 @@ const styles = StyleSheet.create({
   savedText: { marginTop: 8 },
   rowValue: { marginTop: 4, marginBottom: 8 },
   divider: { height: 1, marginBottom: 8 },
-  rowsCard: { gap: 12 }, // ios: rows sit 12pt apart inside the card
+  rowsCard: { gap: 12 },
 });

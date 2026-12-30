@@ -55,6 +55,6 @@ export default function AccountScreen() {
 }
 
 const styles = StyleSheet.create({
-  subheadline: { fontSize: 14, lineHeight: 19 }, // ios .subheadline
+  subheadline: { fontSize: 14, lineHeight: 19 },
   container: { flex: 1, padding: 20, gap: 16 },
 });

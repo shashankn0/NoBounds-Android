@@ -1,18 +1,14 @@
 import { supabase } from '@/lib/supabase';
 import { dateKey } from '@/lib/habits';
 
-// port of core/domain/todos/{todocolor,tododue,todomodels,todorepository,tododtos,
-// todosortoption}.swift — a couple's to-do lists: each partner owns theirs (one level of
-// subtasks), both partners can read both, only the owner can write to theirs. table is
-// public.couple_todo_items; reorder_todo_items/nudge_todo_item are rpc functions.
+// couple_todo_items supports one level of subtasks; both partners read, only owner writes
 
 export type TodoColor = 'red' | 'orange' | 'yellow' | 'green' | 'teal' | 'blue' | 'purple' | 'pink';
 
-// ios's TodoColor.allCases order — also the "Color" sort order
+// order also defines the "color" sort order
 export const TODO_COLORS: TodoColor[] = ['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink'];
 
-// apple's system colors (light-mode hex) — ios's swiftUIColor adapts per-appearance; these read
-// fine on both this app's light and dark surfaces since they're already saturated/bright
+// apple system colors; saturated enough for both light and dark surfaces
 const TODO_COLOR_HEX: Record<TodoColor, string> = {
   red: '#FF3B30',
   orange: '#FF9500',
@@ -32,9 +28,7 @@ export function todoColorLabel(color: TodoColor): string {
   return color.charAt(0).toUpperCase() + color.slice(1);
 }
 
-// when a task is due: a local calendar day, optionally at a specific time. stored as
-// due_date (yyyy-mm-dd) + due_time (HH:MM:SS), the owner's wall-clock day/time — matches
-// ios's TodoDue exactly, just represented as plain strings instead of a Date
+// owner's local wall-clock due_date (yyyy-mm-dd) and due_time (HH:MM:SS)
 export type TodoDue = { dateKey: string; time: string | null };
 
 export type TodoItem = {
@@ -74,8 +68,6 @@ export type TodoTaskGroup = { task: TodoItem; subtasks: TodoItem[] };
 
 export type TodoListSections = { open: TodoTaskGroup[]; completed: TodoTaskGroup[] };
 
-export const EMPTY_TODO_SECTIONS: TodoListSections = { open: [], completed: [] };
-
 export type TodoTaskLocation = { owner: TodoListOwner; taskId: string };
 
 export type TodoChangeEvent = { type: 'changed' } | { type: 'deleted'; id: string };
@@ -84,7 +76,6 @@ export function isSubtask(item: TodoItem): boolean {
   return item.parent_id !== null;
 }
 
-// open tasks whose due day (or due time, when set) has passed — mirrors ios's TodoItem.isOverdue
 export function isTodoOverdue(item: TodoItem, now: Date = new Date()): boolean {
   if (item.is_completed || !item.due) return false;
   return isDuePast(item.due, now);
@@ -104,8 +95,6 @@ function dueDateTime(due: TodoDue): Date {
   return new Date(year, month - 1, day, hour, minute);
 }
 
-// "Today", "Tomorrow", "Yesterday", or a compact date, followed by the time when set — mirrors
-// ios's TodoDue.label() exactly (including "MMM d" / "MMM d, yyyy" for a different year)
 export function todoDueLabel(due: TodoDue, now: Date = new Date()): string {
   const day = dueDayLabel(due, now);
   if (!due.time) return day;
@@ -135,16 +124,12 @@ function formatTime(time: string): string {
   return `${hour12}:${String(minute).padStart(2, '0')} ${period}`;
 }
 
-// a sensible default time for turning "set a time" on: 9:00 AM, or the next full hour if 9:00
-// has already passed today — mirrors ios's TodoItemDetailSheet.pickerDate
 export function defaultDueTime(dateKeyValue: string, now: Date = new Date()): string {
   const isToday = dateKeyValue === dateKey(now);
   if (!isToday || now.getHours() < 9) return '09:00';
   const nextHour = (now.getHours() + 1) % 24;
   return `${String(nextHour).padStart(2, '0')}:00`;
 }
-
-// ============ sort ============
 
 export type TodoSortOption = 'manual' | 'dueDate' | 'title' | 'created' | 'color';
 
@@ -156,8 +141,6 @@ export const TODO_SORT_OPTIONS: { id: TodoSortOption; title: string; icon: strin
   { id: 'color', title: 'Color', icon: 'color-palette' },
 ];
 
-// manual position first, then creation order and id as stable tie-breakers — mirrors ios's
-// TodoSortOption.isManuallyBefore
 function compareManual(a: TodoItem, b: TodoItem): number {
   if (a.sort_order !== b.sort_order) return a.sort_order - b.sort_order;
   if (a.created_at !== b.created_at) return a.created_at < b.created_at ? -1 : 1;
@@ -205,7 +188,6 @@ export function compareTodosBySort(sort: TodoSortOption, a: TodoItem, b: TodoIte
   }
 }
 
-// most recently completed first — mirrors ios's isRecentlyCompletedBefore
 function compareRecentlyCompleted(a: TodoItem, b: TodoItem): number {
   const ad = a.completed_at ?? a.created_at;
   const bd = b.completed_at ?? b.created_at;
@@ -216,8 +198,6 @@ function orderedByManual(items: TodoItem[]): TodoItem[] {
   return [...items].sort(compareManual);
 }
 
-// groups the requested partner's items into open and completed top-level tasks, each carrying
-// its ordered subtasks — mirrors ios's TodoListBuilder.sections
 export function buildTodoSections(items: TodoItem[], owner: TodoListOwner, currentUserId: string, sort: TodoSortOption): TodoListSections {
   const owned = items.filter((item) => (owner === 'mine' ? item.owner_user_id === currentUserId : item.owner_user_id !== currentUserId));
 
@@ -244,15 +224,12 @@ export function completedSubtaskCount(group: TodoTaskGroup): number {
   return group.subtasks.filter((s) => s.is_completed).length;
 }
 
-// resolves a task or subtask id (e.g. from a push) to the list and detail sheet that show it
 export function locateTodo(taskId: string, items: TodoItem[], currentUserId: string): TodoTaskLocation | null {
   const item = items.find((i) => i.id === taskId);
   if (!item) return null;
   const owner: TodoListOwner = item.owner_user_id === currentUserId ? 'mine' : 'partner';
   return { owner, taskId: item.parent_id ?? item.id };
 }
-
-// ============ backend ============
 
 const TODO_COLUMNS = 'id, couple_id, owner_user_id, parent_id, title, notes, due_date, due_time, color, is_completed, completed_at, sort_order, created_at';
 
@@ -328,7 +305,7 @@ export async function updateTodoItem(id: string, edit: TodoItemEdit): Promise<To
     .update({
       title: edit.title.trim(),
       notes: edit.notes.trim(),
-      // explicit nulls so clearing the due date/time/color persists, like ios
+      // send explicit nulls so clearing due date, time, or color persists
       due_date: edit.due?.dateKey ?? null,
       due_time: edit.due?.time ? `${edit.due.time}:00` : null,
       color: edit.color ?? null,
@@ -340,8 +317,7 @@ export async function updateTodoItem(id: string, edit: TodoItemEdit): Promise<To
   return rowToItem(data as TodoRow);
 }
 
-// completing a task also completes its still-open subtasks in the same round trip; un-completing
-// only affects the task itself — mirrors ios's LiveTodoRepository.setCompleted
+// completing a task also completes open subtasks; un-completing only affects the task
 export async function setTodoCompleted(id: string, completed: boolean): Promise<void> {
   const update = { is_completed: completed, completed_at: completed ? new Date().toISOString() : null };
   const query = supabase.from('couple_todo_items').update(update);
@@ -376,16 +352,15 @@ export async function reorderTodoItems(ids: string[]): Promise<void> {
   if (error) throw error;
 }
 
-// pushes a "remind" notification to the task's owner; false means nothing new was sent (nudged
-// within the last hour, or they have the category off) — mirrors ios's nudge_todo_item rpc
+// returns false when rate-limited (1h cooldown) or partner disabled todo nudges
 export async function nudgeTodoItem(itemId: string): Promise<boolean> {
   const { data, error } = await supabase.rpc('nudge_todo_item', { p_item_id: itemId });
   if (error) throw error;
   return data as boolean;
 }
 
-// live change notifications for the couple's lists — inserts/updates coalesce to "changed";
-// deletes only carry the row's id since RLS strips the rest, so callers filter to ids they know
+// realtime deletes only carry the row id (no couple_id under RLS),
+// so delete events must be filtered client-side against known ids
 export function subscribeTodoChanges(coupleId: string, onEvent: (event: TodoChangeEvent) => void): () => void {
   const channel = supabase
     .channel(`todo-items-${coupleId}`)

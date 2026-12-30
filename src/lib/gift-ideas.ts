@@ -11,7 +11,6 @@ export async function fetchGiftIdeaTemplates(): Promise<GiftIdeaTemplate[]> {
   return (data as GiftIdeaTemplate[]) ?? [];
 }
 
-// newest first — matches ios's fetchCoupleIdeas so a just-created idea shows up top of "Yours"
 export async function fetchCoupleGiftIdeas(coupleId: string): Promise<CoupleGiftIdea[]> {
   const { data, error } = await supabase
     .from('couple_gift_ideas')

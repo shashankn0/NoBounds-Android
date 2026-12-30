@@ -2,21 +2,14 @@ import { getSignedUrl } from '@/lib/storage';
 import { supabase } from '@/lib/supabase';
 import type { PromptMessage, PromptMessageKind, PromptTemplate } from '@/lib/database-types';
 
-// the "Chat" tab. verified against the live production schema (not the older migrations in the
-// ios repo): chat is one flat, couple-scoped stream in public.prompt_messages, where `kind` is
-// 'text' (normal message), 'prompt' (a question someone sent — rendered as a centered system
-// bubble) or 'photo_reply' (a reply to a Bound photo). the old couple_daily_prompts /
-// prompt_answers / prompt_reactions / prompt_replies tables no longer exist.
-
 export const CHAT_PAGE_SIZE = 40;
 
-// isWeekly marks the couple's current weekly prompt (not a prompt_messages row) so the UI can
-// show it without an "Asked by" line, like ios
+// isWeekly marks synthetic weekly prompt rows so UI omits "Asked by"
 export type ChatMessage = PromptMessage & { photoUrl: string | null; isWeekly?: boolean };
 
 type EnsureWeeklyResponse = { couple_weekly_prompt_id: string; couple_id: string; body: string };
 
-// server creates this week's row if missing; rate limited to 60/h, so only call on load/refresh
+// rate limited to 60/h server-side, only call on load or manual refresh
 export async function fetchWeeklyPrompt(coupleId: string): Promise<ChatMessage | null> {
   const { data, error } = await supabase.functions.invoke('ensure-weekly-prompt');
   if (error || !data) return null;
@@ -36,7 +29,6 @@ export async function fetchWeeklyPrompt(coupleId: string): Promise<ChatMessage |
   };
 }
 
-// newest-first page, optionally older than a cursor; caller reverses for display
 export async function fetchChatPage(coupleId: string, beforeCreatedAt?: string): Promise<ChatMessage[]> {
   let query = supabase.from('prompt_messages').select('*').eq('couple_id', coupleId);
   if (beforeCreatedAt) query = query.lt('created_at', beforeCreatedAt);
@@ -84,7 +76,6 @@ export function sendMessage(coupleId: string, body: string): Promise<PromptMessa
   return insertMessage(coupleId, body, 'text');
 }
 
-// "send a prompt" from the + sheet — same table, just kind = 'prompt'
 export function sendPrompt(coupleId: string, body: string): Promise<PromptMessage> {
   return insertMessage(coupleId, body, 'prompt');
 }
@@ -95,7 +86,7 @@ export async function fetchPromptTemplates(): Promise<PromptTemplate[]> {
   return (data as PromptTemplate[]) ?? [];
 }
 
-// local yyyy-mm-dd for grouping the feed into days
+// local yyyy-mm-dd for day separators
 export function localDateKey(iso: string): string {
   const d = new Date(iso);
   const month = String(d.getMonth() + 1).padStart(2, '0');

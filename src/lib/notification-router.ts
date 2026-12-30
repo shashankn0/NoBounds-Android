@@ -1,8 +1,5 @@
 import { router } from 'expo-router';
 
-// mirrors core/navigation/notificationrouter.swift's route(for:payload:) — maps each
-// notification type + its payload to the in-app screen that best matches it. shared by the
-// in-app inbox and by taps on system (push) notifications.
 export function routeForNotification(type: string, payload: Record<string, unknown> | null | undefined) {
   const data = payload ?? {};
   const photoId = typeof data.photo_id === 'string' ? data.photo_id : undefined;

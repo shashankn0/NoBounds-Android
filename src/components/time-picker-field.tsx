@@ -4,9 +4,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 
-// a label + time pill that expands a scrollable list of half-hour times, in place of ios's
-// DatePicker(displayedComponents: .hourAndMinute) — no native time-picker module in this
-// project (same constraint as date-picker-field.tsx). value/onChange are 24h "HH:MM".
+// pure js half-hour list (no native time-picker dependency), values are 24h HH:MM
 export function TimePickerField({ label, value, onChange }: { label: string; value: string; onChange: (next: string) => void }) {
   const theme = useTheme();
   const [open, setOpen] = useState(false);

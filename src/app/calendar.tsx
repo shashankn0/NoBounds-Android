@@ -27,7 +27,6 @@ import { fetchImportantDates } from '@/lib/important-dates';
 
 const STREAK_LOOKBACK_DAYS = 60;
 
-// full habit list + toggle — the timeline tab's calendar card is a smaller summary of this
 export default function CalendarScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();

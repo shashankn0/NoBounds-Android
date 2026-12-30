@@ -4,8 +4,6 @@ import { StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 
-// mirrors ios's DateIdeaChip exactly: caption2 (~11pt) medium-weight text, caption2 icon,
-// 8/4 padding, accent at 12% opacity — reused for both date-idea and gift-idea metadata
 export function MetadataChip({ icon, label }: { icon?: keyof typeof Ionicons.glyphMap; label: string }) {
   const theme = useTheme();
   return (

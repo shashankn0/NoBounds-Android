@@ -1,9 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-// mirrors ios's ProfileAvatarSource: which of the two paired partners' photos represents "you"
-// around the app (header avatar, profile screen). purely local/per-device UI state, stored in
-// AsyncStorage the same way ios stores it in UserDefaults — never synced to the backend, and not
-// shared with the partner's device.
+// per-device only via AsyncStorage, never synced to the partner
 export type AvatarSource = 'mine' | 'partner';
 
 const STORAGE_KEY = 'profile_avatar_source';

@@ -9,8 +9,6 @@ import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
-// port of features/play/drawandguessgame.swift — always starts at round 1 with player 1
-// drawing, exactly like ios; the two players just agree between themselves who "player 1" is
 const WORDS = [
   'House', 'Cat', 'Bicycle', 'Rainbow', 'Pizza', 'Guitar', 'Beach',
   'Airplane', 'Snowman', 'Butterfly', 'Campfire', 'Lighthouse',
@@ -39,8 +37,7 @@ function normalize(text: string): string {
   return text.trim().toLowerCase();
 }
 
-// committed strokes are memoized so a stroke in progress only re-renders its own polyline,
-// not every earlier line on each touch event
+// memoized so active strokes don't re-render earlier polylines on every move
 const CommittedStrokes = memo(function CommittedStrokes({ strokes, color }: { strokes: Stroke[]; color: string }) {
   return (
     <>
@@ -59,10 +56,9 @@ const CommittedStrokes = memo(function CommittedStrokes({ strokes, color }: { st
   );
 });
 
-// ignore jitter smaller than this (dp) so a resting finger doesn't add noise points
+// ignore finger jitter under 1.5dp
 const MIN_POINT_DISTANCE = 1.5;
 
-// matches ios's init(): the first word is drawn immediately, before wordReveal even renders
 function drawInitial(): { word: string; remaining: string[] } {
   const bag = shuffledWords();
   const word = bag.pop() as string;
@@ -73,8 +69,7 @@ export function DrawAndGuess({ onDrawStart, onDrawEnd }: { onDrawStart?: () => v
   const theme = useTheme();
   const [initial] = useState(drawInitial);
   const remainingWordsRef = useRef<string[]>(initial.remaining);
-  // the stroke being drawn lives in a ref and is flushed to state once per frame; it's only
-  // committed to `strokes` on release, so undo/clear always see whole strokes
+  // stroke points buffer in a ref per frame and commit to strokes on release
   const activeStrokeRef = useRef<Stroke | null>(null);
   const originRef = useRef<Point>({ x: 0, y: 0 });
   const frameRef = useRef<number | null>(null);
@@ -122,16 +117,16 @@ export function DrawAndGuess({ onDrawStart, onDrawEnd }: { onDrawStart?: () => v
 
   const panResponder = useMemo(
     () =>
-      // eslint-disable-next-line react-hooks/refs -- refs are only read/written from real touch events, never during render
+      // eslint-disable-next-line react-hooks/refs -- refs are only read/written from touch events, never during render
       PanResponder.create({
         onStartShouldSetPanResponder: (evt) => evt.nativeEvent.touches.length === 1,
         onMoveShouldSetPanResponder: () => false,
-        // never give the gesture up mid-stroke to a parent (scroll view, sheet, tab pager)
+        // keep responder lock mid-stroke so parents don't steal the gesture
         onPanResponderTerminationRequest: () => false,
         onShouldBlockNativeResponder: () => true,
         onPanResponderGrant: (evt) => {
-          // points are origin + gesture offset, not per-event locationX/Y, which on android is
-          // relative to whichever child view got hit and can jump between events
+          // use origin + gesture offset instead of locationX/Y, which on Android
+          // is relative to the hit child view and jumps across events
           const { locationX, locationY } = evt.nativeEvent;
           originRef.current = { x: locationX, y: locationY };
           activeStrokeRef.current = [{ x: locationX, y: locationY }];
@@ -139,7 +134,7 @@ export function DrawAndGuess({ onDrawStart, onDrawEnd }: { onDrawStart?: () => v
         },
         onPanResponderMove: (_evt, gesture) => {
           const stroke = activeStrokeRef.current;
-          // a second finger (palm, thumb) skews dx/dy into an average of both — skip those moves
+          // ignore multi-touch moves since a second finger averages dx/dy
           if (!stroke || gesture.numberActiveTouches !== 1) return;
           const point = { x: originRef.current.x + gesture.dx, y: originRef.current.y + gesture.dy };
           const last = stroke[stroke.length - 1];
@@ -154,8 +149,7 @@ export function DrawAndGuess({ onDrawStart, onDrawEnd }: { onDrawStart?: () => v
     []
   );
 
-  // lock the enclosing scroll view for the whole drawing phase (set before any touch begins)
-  // rather than per stroke, so there's no window where a scroll can steal the first touch
+  // lock parent scroll for the whole drawing phase so the first touch isn't stolen
   useEffect(() => {
     if (phase !== 'drawing') return;
     onDrawStart?.();
@@ -222,8 +216,7 @@ export function DrawAndGuess({ onDrawStart, onDrawEnd }: { onDrawStart?: () => v
       <View
         style={[styles.canvas, { maxHeight: windowHeight * 0.42, backgroundColor: theme.surface, borderColor: theme.border }]}
         {...(interactive ? panResponder.panHandlers : null)}>
-        {/* pointerEvents="none" keeps every touch resolving to this outer View instead of a
-            polyline underneath it */}
+        {/* pointerEvents="none" keeps touches on the outer View instead of child polylines */}
         <Svg width="100%" height="100%" pointerEvents="none">
           <CommittedStrokes strokes={strokes} color={theme.textPrimary} />
           {activeStroke ? (

@@ -1,7 +1,6 @@
 import { supabase } from '@/lib/supabase';
 import type { ImportantDate } from '@/lib/database-types';
 
-// solo (couple_id null) until pairing merges it — same pattern as habits/timeline_memories
 export async function fetchImportantDates(): Promise<ImportantDate[]> {
   const { data, error } = await supabase.from('important_dates').select('*').order('event_date', { ascending: true });
   if (error) throw error;

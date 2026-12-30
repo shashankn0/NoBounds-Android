@@ -1,8 +1,7 @@
 import type { CycleMood } from '@/lib/database-types';
 import type { CyclePhase } from '@/lib/cycle-tracking';
 
-// port of core/domain/cycletracking/cyclesupporttipscatalog.swift — verbatim copy, so partners
-// on either platform see the same phase-specific advice and mood explanations
+// same copy as the iOS app so partners see matching advice
 export function cycleSupportTips(phase: CyclePhase): string[] {
   switch (phase) {
     case 'menstrual':
@@ -51,6 +50,5 @@ export function cycleMoodExplanation(mood: CycleMood): string {
   }
 }
 
-// port of features/cycletracking/cycletrackingcopy.swift
 export const CYCLE_MEDICAL_DISCLAIMER =
   'Track your cycle privately and choose exactly what your partner can see. This is not medical advice — consult a healthcare provider for health decisions.';

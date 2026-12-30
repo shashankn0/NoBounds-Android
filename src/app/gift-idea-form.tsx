@@ -14,8 +14,6 @@ import { useTheme } from '@/hooks/use-theme';
 import { createGiftIdea } from '@/lib/gift-ideas';
 import type { CostLevel, GiftKind, GiftRecipient } from '@/lib/database-types';
 
-// icons match ios's GiftIdeaKind/GiftRecipient.systemImageName (gift.fill / hands.sparkles.fill,
-// figure.stand / figure.stand.dress / person.fill) — same catalog as the browse screen's chips
 const KINDS: { id: GiftKind; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
   { id: 'gift', label: 'Gift', icon: 'gift' },
   { id: 'act_of_service', label: 'Act of service', icon: 'sparkles' },
@@ -32,9 +30,6 @@ const COSTS: { id: CostLevel; label: string }[] = [
   { id: 'high', label: '$$$' },
 ];
 
-// port of features/gifts/creategiftideasheet.swift — ios uses a plain (unstyled) Picker for
-// Type/For/Cost inside a Form, which renders as a value + chevron row that opens a menu, not a
-// segmented control
 export default function GiftIdeaFormScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();

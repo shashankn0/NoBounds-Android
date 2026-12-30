@@ -4,9 +4,9 @@ export type HabitOwnerScope = 'mine' | 'yours' | 'ours';
 export type HabitCompletionPolicy = 'either' | 'both';
 export type HabitKind = 'standard' | 'weeks_bound' | 'bound_streak';
 
-// a habit — solo (couple_id null) until pairing merges it into the couple
 export type Habit = {
   id: string;
+  // null until pairing merges solo habits into the couple
   couple_id: string | null;
   owner_user_id: string;
   title: string;
@@ -18,7 +18,6 @@ export type Habit = {
   reminder_hour: number | null;
 };
 
-// one user's check-in for one habit on one day
 export type HabitCompletion = {
   habit_id: string;
   user_id: string;
@@ -29,17 +28,14 @@ export type HabitCompletion = {
 const HABIT_COLUMNS =
   'id, couple_id, owner_user_id, title, owner_scope, completion_policy, sort_order, created_at, habit_kind, reminder_hour';
 
-// the caller's active habits, scoped exactly like ios's HabitsRepository.fetchActiveHabits: paired
-// users see only the couple's habits, solo users only their own couple_id-null ones. rls alone
-// returns both, and pairing leaves the pre-pairing solo system habits behind — unscoped, that
-// showed "Week's Bound" twice on Sundays (once solo, once couple)
+// scope to couple_id when paired or null when solo: RLS returns both and pairing
+// leaves solo system habits behind, which otherwise duplicates "Week's Bound"
 export async function fetchHabits(knownCoupleId?: string | null): Promise<Habit[]> {
-  // getSession reads the local session (getUser is a network round trip)
+  // getSession reads local cache without a getUser network round trip
   const { data: sessionData } = await supabase.auth.getSession();
   const userId = sessionData.session?.user.id;
   if (!userId) throw new Error('Not signed in');
 
-  // callers that already know the couple (the session context) skip the membership lookup
   let coupleId: string | null;
   if (knownCoupleId !== undefined) {
     coupleId = knownCoupleId;
@@ -57,19 +53,6 @@ export async function fetchHabits(knownCoupleId?: string | null): Promise<Habit[
   return (data as Habit[]) ?? [];
 }
 
-// who's checked off what, for today only
-export async function fetchTodaysCompletions(): Promise<HabitCompletion[]> {
-  const today = todayKey();
-  const { data, error } = await supabase
-    .from('habit_completions')
-    .select('habit_id, user_id, completion_date, completed')
-    .eq('completion_date', today);
-  if (error) throw error;
-  return (data as HabitCompletion[]) ?? [];
-}
-
-// completions across a date range (inclusive) — needed to compute streaks, which look
-// backwards day by day (or week by week for weeks_bound) until an unsatisfied day breaks it
 export async function fetchCompletionsInRange(habitIds: string[], fromDate: string, toDate: string): Promise<HabitCompletion[]> {
   if (habitIds.length === 0) return [];
   const { data, error } = await supabase
@@ -82,7 +65,6 @@ export async function fetchCompletionsInRange(habitIds: string[], fromDate: stri
   return (data as HabitCompletion[]) ?? [];
 }
 
-// creates a habit, solo or shared depending on whether the caller is paired
 export async function createHabit(
   title: string,
   coupleId: string | null,
@@ -105,16 +87,6 @@ export async function createHabit(
   if (error) throw error;
 }
 
-// the notify-habit-reminders edge function (real backend, runs hourly) reads this directly —
-// setting it here is the only piece needed to make habit reminders actually fire
-export async function setHabitReminderHour(habitId: string, reminderHour: number | null): Promise<void> {
-  const { error } = await supabase.from('habits').update({ reminder_hour: reminderHour }).eq('id', habitId);
-  if (error) throw error;
-}
-
-// sets the caller's completion for a specific day — upsert so re-toggling just overwrites.
-// the calendar's day-detail sheet lets you check off a past day, not just today, mirroring
-// ios's CalendarViewModel.toggleCompletion(habitID:date:completed:)
 export async function setHabitCompletion(habitId: string, date: string, completed: boolean): Promise<void> {
   const { data: userData } = await supabase.auth.getUser();
   const userId = userData.user?.id;
@@ -129,13 +101,10 @@ export async function setHabitCompletion(habitId: string, date: string, complete
   if (error) throw error;
 }
 
-// flips today's completion for the caller
 export async function toggleHabitToday(habitId: string, completed: boolean): Promise<void> {
   return setHabitCompletion(habitId, todayKey(), completed);
 }
 
-// edits a standard (user-created) habit's title/scope/policy — system habits (weeks_bound,
-// bound_streak) are never editable, matching ios's HabitDetailView.canManage
 export async function updateHabit(
   habitId: string,
   title: string,
@@ -149,7 +118,6 @@ export async function updateHabit(
   if (error) throw error;
 }
 
-// soft-deletes a habit — past completions are kept, matching ios's confirmation copy exactly
 export async function archiveHabit(habitId: string): Promise<void> {
   const { error } = await supabase.from('habits').update({ archived_at: new Date().toISOString() }).eq('id', habitId);
   if (error) throw error;
@@ -159,7 +127,7 @@ export function todayKey(date: Date = new Date()): string {
   return dateKey(date);
 }
 
-// yyyy-mm-dd in local time — mirrors ios's HabitDateParser (Calendar.current components, not UTC)
+// local yyyy-mm-dd, not UTC
 export function dateKey(date: Date): string {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');
@@ -167,8 +135,7 @@ export function dateKey(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
-// mirrors ios's HabitSchedule.applies — weeks_bound is a once-a-week ritual, only relevant on
-// the day it resets (Sunday); standard and bound_streak habits are daily
+// weeks_bound only applies on Sunday (day 0)
 export function habitAppliesOn(habit: Habit, date: Date): boolean {
   if (habit.habit_kind === 'weeks_bound') {
     return date.getDay() === 0;
@@ -187,8 +154,6 @@ export type HabitDayStatus = {
   statusLabel: string;
 };
 
-// system habits (weeks_bound, bound_streak) complete via their linked flows — the Bound camera,
-// a weekly photo post — never by tapping the row like a normal checkbox
 export function canToggleHabit(habit: Habit, currentUserId: string, partnerId: string | null): boolean {
   if (habit.habit_kind === 'weeks_bound' || habit.habit_kind === 'bound_streak') return false;
 
@@ -202,9 +167,6 @@ export function canToggleHabit(habit: Habit, currentUserId: string, partnerId: s
   }
 }
 
-// mirrors ios's HabitCompletionResolver.resolveDayStatus exactly, including the boundStreak/
-// weeksBound status copy — this is what actually makes "ours"/"both required" habits reflect
-// the partner's check-in instead of only ever looking at your own completion row
 export function resolveDayStatus(
   habit: Habit,
   dateKeyForDay: string,
@@ -299,8 +261,6 @@ function habitStatusLabel(
   }
 }
 
-// builds today's status for every habit that applies today, mirroring ios's
-// HabitsRepository.dayStatuses (habits + habitAppliesOn filter + resolveDayStatus map)
 export function todaysDayStatuses(
   habits: Habit[],
   completions: HabitCompletion[],
@@ -312,8 +272,6 @@ export function todaysDayStatuses(
   return habits.filter((h) => habitAppliesOn(h, today)).map((h) => resolveDayStatus(h, key, completions, currentUserId, partnerId));
 }
 
-// mirrors ios's HabitStreakCalculator — walks backward (daily for standard/bound_streak,
-// weekly by Sunday for weeks_bound) counting consecutive satisfied days/weeks until one breaks
 export function currentStreak(
   habit: Habit,
   completions: HabitCompletion[],

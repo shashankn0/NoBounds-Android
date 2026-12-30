@@ -62,7 +62,6 @@ export default function SettingsScreen() {
       </NBCard>
 
       <NBCard>
-        {/* clears the session, session-context routes back to (auth) automatically */}
         <NBSecondaryButton title="Sign out" onPress={signOut} />
       </NBCard>
       </ScrollView>
@@ -70,7 +69,6 @@ export default function SettingsScreen() {
   );
 }
 
-// ios SettingsView: 16 screen padding, 12 between cards, and 12 between a card's own children
 const styles = StyleSheet.create({
   container: { padding: 16, gap: 12 },
   section: { gap: 12 },

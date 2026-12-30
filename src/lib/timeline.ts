@@ -1,12 +1,9 @@
 import { supabase } from '@/lib/supabase';
 
-// real backend has a 5th type, 'gratitude' (solo_prompt_entries), that our earlier local
-// reimplementation of this rpc didn't have
 export type TimelineItemType = 'memory' | 'gratitude' | 'photo' | 'prompt' | 'milestone';
 
 export type TimelineFilter = 'all' | TimelineItemType | 'favorites';
 
-// one row from the real backend's timeline_feed() rpc
 export type TimelineFeedItem = {
   item_type: TimelineItemType;
   item_id: string;
@@ -16,22 +13,18 @@ export type TimelineFeedItem = {
   entity_type: TimelineItemType;
   entity_id: string;
   is_favorite: boolean;
-  // per-type extra fields — e.g. photo carries {storage_path, mood_tag, capture_source, ...}
   metadata: Record<string, unknown>;
 };
 
 const PAGE_SIZE = 20;
 
-// calls the real backend's timeline_feed() rpc directly (not a local reimplementation) —
-// filter -> rpc params, milestone-exclusion and full-text search are handled server-side there
 export async function fetchTimelineFeed(options: {
   filter: TimelineFilter;
   search?: string;
   before?: { occurredAt: string; itemId: string };
-  // yyyy-mm-dd — scopes the feed to one calendar day, for the calendar's day-detail sheet
+  // local yyyy-mm-dd to scope to one day
   onDate?: string;
 }): Promise<TimelineFeedItem[]> {
-  // "all" and "favorites" both mean "don't filter by type"
   const itemTypes = options.filter === 'all' || options.filter === 'favorites' ? null : [options.filter];
   const favoritesOnly = options.filter === 'favorites';
   const search = options.search?.trim();
@@ -49,9 +42,7 @@ export async function fetchTimelineFeed(options: {
   return (data as TimelineFeedItem[] | null) ?? [];
 }
 
-// real backend's timeline_feed() always returns a generic title ('Presence photo', etc) —
-// the "Bound - September 12th, 2026 - 10:27 a.m." style header is purely client-side, computed
-// the same way ios's TimelineRowDisplayFormatter.headerLine(for:) does, not stored anywhere
+// rpc returns generic titles; formatted headers are built client-side like iOS
 const ROW_LABEL: Record<TimelineItemType, string> = {
   memory: 'Memory',
   gratitude: 'Gratitude',
@@ -62,7 +53,6 @@ const ROW_LABEL: Record<TimelineItemType, string> = {
 
 function rowLabel(item: TimelineFeedItem): string {
   if (item.item_type !== 'photo') return ROW_LABEL[item.item_type];
-  // camera captures get the "Bound" brand label; library-picked photos stay plain "Photo"
   return item.metadata.capture_source === 'library' ? 'Photo' : 'Bound';
 }
 
@@ -86,7 +76,6 @@ export function timelineHeaderLine(item: TimelineFeedItem): string {
   return `${rowLabel(item)} - ${ordinalDateString(date)} - ${timeString(date)}`;
 }
 
-// stars/unstars any item type — one generic table backs all four
 export async function setTimelineFavorite(
   entityType: TimelineItemType,
   entityId: string,

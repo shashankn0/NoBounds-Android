@@ -1,6 +1,4 @@
-// dynamic config so google-services.json can come from the EAS file env var (GOOGLE_SERVICES_JSON)
-// on the build server, since the real file is gitignored and never uploaded to the builder.
-// locally, EAS_BUILD isn't set, so it just falls back to the file sitting in the project root.
+// GOOGLE_SERVICES_JSON comes from EAS in CI; local builds fall back to the gitignored root copy
 module.exports = {
   expo: {
     name: 'NoBounds-Android',
@@ -46,8 +44,6 @@ module.exports = {
           cameraPermission: 'Take a quick photo to share with your partner.',
         },
       ],
-      // without this plugin the android photo-library permissions never make it into the
-      // manifest, so picking a Bound photo from the gallery fails on device
       [
         'expo-image-picker',
         {

@@ -1,8 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-// mirrors ios's CycleDisplayPreferenceStore: device-local display prefs for the cycle dashboard.
-// never synced to the backend or visible to a partner — separate from cycle_sharing_permissions,
-// which controls what the PARTNER can see.
+// device-local display prefs only, separate from partner-visible cycle_sharing_permissions
 const HIDE_MY_CYCLE_KEY = 'cycle_display_hide_my_cycle';
 const PARTNER_CYCLE_FIRST_KEY = 'cycle_display_partner_cycle_first';
 

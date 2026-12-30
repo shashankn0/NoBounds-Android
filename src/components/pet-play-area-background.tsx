@@ -2,11 +2,7 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import Svg, { Circle, Defs, Ellipse, LinearGradient, Rect, Stop } from 'react-native-svg';
 
-// mirrors features/pet/petplayareaview.swift's PetPlayAreaBackground/PetNightStars — a
-// 4-phase gradient (morning/day/evening/night) that re-checks the clock every 5 minutes,
-// plus a scattering of stars at night. built on react-native-svg (already linked into the
-// dev client via draw-and-guess.tsx) instead of expo-linear-gradient, which would need a
-// fresh native build to add.
+// uses react-native-svg instead of expo-linear-gradient to avoid adding a native module
 type DayPhase = 'morning' | 'day' | 'evening' | 'night';
 
 const ORANGE = '#FF9500';

@@ -18,9 +18,6 @@ const SCOPE_LABEL: Record<HabitOwnerScope, string> = {
   ours: 'Ours',
 };
 
-// mirrors ios's HabitRowView: distinct icon + tap behavior per habit_kind (system habits like
-// bound_streak complete via their linked flow — the Bound camera — never a plain checkbox tap),
-// plus a streak badge and an owner-scope chip on every row.
 export function HabitRow({ status, streak, onToggle }: HabitRowProps) {
   const theme = useTheme();
   const { habit } = status;
@@ -33,7 +30,6 @@ export function HabitRow({ status, streak, onToggle }: HabitRowProps) {
       <Ionicons name={icon.name} size={24} color={icon.color} style={styles.icon} />
 
       <View style={styles.text}>
-        {/* ios HabitRowView: title is .body medium (500), status is .caption */}
         <ThemedText type="default" style={styles.title}>
           {habit.title}
         </ThemedText>
@@ -71,9 +67,6 @@ export function HabitRow({ status, streak, onToggle }: HabitRowProps) {
   );
 }
 
-// tap opens the Bound camera for an unsent bound_streak, toggles a normal checkbox habit, or
-// does nothing for a habit the current user can't act on right now (weeks_bound, or a habit
-// scoped to the partner / already satisfied)
 function rowAction(status: HabitDayStatus, onToggle: (status: HabitDayStatus) => void): (() => void) | null {
   if (status.habit.habit_kind === 'bound_streak') {
     if (!status.myCompleted && status.dateKey === todayKey()) {

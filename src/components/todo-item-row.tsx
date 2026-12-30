@@ -9,15 +9,11 @@ type TodoItemRowProps = {
   item: TodoItem;
   subtaskProgress?: { completed: number; total: number };
   isEditable?: boolean;
-  // shown when the task has no color of its own (subtasks inherit their parent's)
   inheritedColor?: TodoColor | null;
   onToggle: () => void;
   onPress?: () => void;
 };
 
-// port of features/todos/todoitemrowview.swift — completion toggle (tinted with the task's color
-// tag), title, an optional notes preview, and due-date / subtask chips. the toggle is inert on
-// the partner's (read-only) list.
 export function TodoItemRow({ item, subtaskProgress, isEditable = true, inheritedColor = null, onToggle, onPress }: TodoItemRowProps) {
   const theme = useTheme();
   const tagColor = (item.color ?? inheritedColor) as TodoColor | null;

@@ -11,9 +11,6 @@ import { useTheme } from '@/hooks/use-theme';
 import type { PromptTemplate } from '@/lib/database-types';
 import { fetchPromptTemplates, sendPrompt } from '@/lib/prompts';
 
-// the "+" sheet on the Chat tab. no swift source exists for it yet, so it's built from
-// screenshots plus the live schema: a prompt is just a prompt_messages row with kind='prompt',
-// either typed by the user ("Write your own") or copied from prompt_templates ("From the catalog").
 export default function SendPromptScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();

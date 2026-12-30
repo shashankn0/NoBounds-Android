@@ -9,7 +9,6 @@ export type ThemedTextProps = TextProps & {
   themeColor?: keyof PaletteColors;
 };
 
-// text that auto-colors/sizes itself from the active palette — use instead of raw <Text>
 export function ThemedText({ style, type = 'default', themeColor, ...rest }: ThemedTextProps) {
   const theme = useTheme();
 
@@ -32,15 +31,8 @@ export function ThemedText({ style, type = 'default', themeColor, ...rest }: The
   );
 }
 
-// mirrors ios's semantic text styles (nbtext.swift + the .font(...) calls across features), scaled by
-// ~0.92 — the test phone is 360dp wide vs an iphone's 393pt, so identical point sizes read ~9%
-// bigger relative to the screen. weights match ios exactly (semibold = 600, not bold = 700).
-//   default   = .body            (17 -> 16)
-//   bodyBold  = .body.semibold   (17 -> 16)   item titles, nav-bar titles
-//   title     = .title2.semibold (22 -> 20)   NBTitleText, every card/section title
-//   subtitle  = .title3.semibold (20 -> 18)
-//   small     = .caption         (12 -> 12: kept, so secondary copy stays legible on roboto)
-//   smallBold = .subheadline.semibold (15 -> 14)
+// scaled ~0.92 from iOS point sizes for narrower 360dp Android screens;
+// small stays 12pt so secondary text remains legible on Roboto
 const styles = StyleSheet.create({
   default: { fontSize: 16, lineHeight: 22, fontWeight: '400' },
   bodyBold: { fontSize: 16, lineHeight: 22, fontWeight: '600' },

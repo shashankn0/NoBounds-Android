@@ -29,9 +29,8 @@ export async function fetchProgress(): Promise<FlashcardProgress[]> {
   return (data as FlashcardProgress[]) ?? [];
 }
 
-// review_count is passed in rather than incremented server-side: the caller already tracks it
-// locally (it drives the study-queue weighting), so this avoids a read-modify-write race between
-// rapid rating taps. Matches iOS: reviewCount only ever moves in mark(), never in toggleStar().
+// review_count is passed in to avoid a read-modify-write race on rapid rating taps;
+// same rule as iOS where reviewCount only increments in mark(), not toggleStar()
 export async function updateCardProgress(
   cardId: string,
   mastery: FlashcardMastery,

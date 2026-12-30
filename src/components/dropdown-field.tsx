@@ -5,9 +5,6 @@ import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 
-// a value + chevron-expand row that opens a modal picker list — mirrors how ios's unstyled
-// Picker renders inside a Form (a value row that opens a menu), used in place of a segmented
-// control for fields with more than two options or where ios's own source uses a plain Picker
 export function DropdownField<T extends string>({
   label,
   options,

@@ -31,9 +31,6 @@ import {
   type TodoItem,
 } from '@/lib/todos';
 
-// port of features/todos/todoitemdetailsheet.swift — edit title, notes, due date/time, and color
-// tag; manage subtasks; delete. read-only when the task belongs to the partner (they can only
-// send a reminder about it, mirroring the list's swipe-to-remind).
 export default function TodoItemDetailScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -174,8 +171,7 @@ export default function TodoItemDetailScreen() {
     }
   }
 
-  // guards against expo-router's "GO_BACK not handled" warning when this screen is the first
-  // one on the stack (e.g. a cold app launch deep-linked straight here from a push notification)
+  // deep-linked cold launches have no back stack for router.back()
   function closeDetail() {
     if (router.canGoBack()) router.back();
     else router.replace('/todo-list');
@@ -188,7 +184,7 @@ export default function TodoItemDetailScreen() {
       await nudgeTodoItem(task.id);
       setHasNudged(true);
     } catch {
-      // best-effort — the list's own swipe-to-remind is the primary path
+      // best-effort, swipe-to-remind on the list is primary
     } finally {
       setNudging(false);
     }

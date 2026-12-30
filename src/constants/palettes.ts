@@ -33,8 +33,6 @@ export type Palette = {
   dark: PaletteColors;
 };
 
-// exact token values ported from ../nobounds/nobounds/core/theme/palettes/*tokens.swift.
-// each entry below is one full palette, light + dark.
 export const Palettes: Record<PaletteId, Palette> = {
   classic_rose: {
     id: 'classic_rose',

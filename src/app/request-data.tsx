@@ -8,7 +8,6 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 
-// real support inbox, per the actual app's help center page
 const SUPPORT_EMAIL = 'shaan.m.patel1@gmail.com';
 
 export default function RequestDataScreen() {

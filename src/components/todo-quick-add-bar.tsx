@@ -5,9 +5,7 @@ import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 
-// port of features/todos/todoquickaddbar.swift — single-line task entry: submit with the return
-// key or the Add label; the plus icon focuses the field. keeps focus after a successful add so
-// several tasks can be entered in a row.
+// keeps input focused after adding so multiple tasks can be entered in a row
 export function TodoQuickAddBar({
   placeholder = 'Add a task…',
   showsBackground = true,

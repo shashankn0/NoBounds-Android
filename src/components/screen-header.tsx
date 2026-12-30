@@ -11,15 +11,9 @@ import { useTheme } from '@/hooks/use-theme';
 import { fetchUnreadNotificationCount } from '@/lib/notifications';
 
 type ScreenHeaderProps = {
-  // shows "Paired with: {partner name}" in the center, tappable through to /pairing —
-  // mirrors ios's coupleheaderbutton, only rendered once actually paired
   showPairing?: boolean;
 };
 
-// mirrors the toolbar every tab gets in maintabview.swift: notificationtoolbarbutton (bell, top-left)
-// + profiletoolbarbutton (avatar, top-right), with an optional centered "paired with" label.
-// pinned like ios's nav bar (doesn't scroll away) — padded by the safe-area inset so it clears the
-// status bar instead of being clipped by it.
 export function ScreenHeader({ showPairing = false }: ScreenHeaderProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -27,7 +21,6 @@ export function ScreenHeader({ showPairing = false }: ScreenHeaderProps) {
   const [hasUnread, setHasUnread] = useState(false);
   const [showReunionPopover, setShowReunionPopover] = useState(false);
 
-  // refetched on every tab focus, same as re-checking on each screen appearance in ios
   useFocusEffect(
     useCallback(() => {
       fetchUnreadNotificationCount()
@@ -47,7 +40,6 @@ export function ScreenHeader({ showPairing = false }: ScreenHeaderProps) {
       {showPairing && couple ? (
         <>
           <Pressable onPress={() => setShowReunionPopover(true)} style={[styles.centerLabel, styles.pairingRow]} hitSlop={8}>
-            {/* ios PairedWithHeaderLabel: .caption, textSecondary; chevron is caption2 semibold at 80% */}
             <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
               Paired with: {couple.partnerName?.trim() || 'partner'}
             </ThemedText>
@@ -85,7 +77,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingBottom: 8,
   },
-  // ios toolbar buttons (notificationtoolbarbutton / profiletoolbarbutton) are 32x32
   iconButton: {
     width: 32,
     height: 32,

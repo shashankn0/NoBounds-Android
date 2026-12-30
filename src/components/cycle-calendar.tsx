@@ -15,7 +15,6 @@ import {
 } from '@/lib/cycle-tracking';
 import type { CyclePeriodLog } from '@/lib/database-types';
 
-// port of features/cycletracking/components/cyclecalendarview.swift
 export function CycleCalendar({
   periodLogs,
   snapshot,
@@ -131,7 +130,7 @@ function dayBackground(accent: string, textSecondary: string, isPeriod: boolean,
   if (isPeriod) return accent + '40';
   if (isPredicted) return accent + '1A';
   if (isFertile) return '#5FC98D40';
-  // matches ios's appTheme.tokens.textSecondary.opacity(0.08) — palette-relative, not a fixed gray
+  // 8% opacity tint so it adapts to the active palette
   return textSecondary + '14';
 }
 

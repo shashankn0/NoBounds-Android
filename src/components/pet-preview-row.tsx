@@ -6,8 +6,6 @@ import { useTheme } from '@/hooks/use-theme';
 import type { UserPet } from '@/lib/database-types';
 import { isPetSpeciesKey, previewScaleFor } from '@/lib/pet-species';
 
-// mirrors features/pet/homepetcard.swift's petpreviewrow — two named sprite slots side by side,
-// a dashed placeholder box with "?" for whichever partner hasn't adopted yet
 export function PetPreviewRow({ myPet, partnerPet }: { myPet: UserPet | null; partnerPet: UserPet | null }) {
   return (
     <View style={styles.row}>

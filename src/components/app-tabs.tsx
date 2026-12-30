@@ -9,9 +9,6 @@ import { useTheme } from '@/hooks/use-theme';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
-// matches maintab order + sf symbols in ../nobounds/nobounds/core/navigation: home, prompt, photos, play, timeline.
-// ios always renders the filled glyph (selection is shown via the badge + tint, not an
-// outline/filled swap), so there's a single icon per tab here.
 const TABS: { name: string; href: Href; label: string; icon: IconName }[] = [
   { name: 'home', href: '/', label: 'Home', icon: 'home' },
   { name: 'prompt', href: '/prompt', label: 'Chat', icon: 'chatbubbles' },
@@ -20,14 +17,11 @@ const TABS: { name: string; href: Href; label: string; icon: IconName }[] = [
   { name: 'timeline', href: '/timeline', label: 'Timeline', icon: 'time' },
 ];
 
-// floating pill tab bar, rendered on top of whichever tab screen is active
 export default function AppTabs() {
   return (
     <Tabs>
-      {/* tab screens stay mounted after their first visit, so without freezing, every hidden tab kept
-          re-rendering in the background — pet sprite timers (8fps each), the play area's wander loops,
-          the camera preview — starving the js thread and making the visible tab (timeline) laggy.
-          freezeOnBlur suspends a hidden screen's rendering until it's focused again. */}
+      {/* tabs stay mounted after first visit, so freeze blurred screens to stop
+          background pet timers and camera work from starving the active tab */}
       <TabSlot
         style={{ flex: 1 }}
         renderFn={(descriptor, options) =>
@@ -56,8 +50,6 @@ function TabButton({
   const theme = useTheme();
   const itemColor = isFocused ? theme.tabBarItemSelected : theme.tabBarItemUnselected;
 
-  // ios wraps the icon *and* its label in one rounded badge, tinting both rather than
-  // filling the badge with the accent — keeps the group tight and the icon large
   return (
     <Pressable {...props} style={styles.tabButton}>
       <View style={[styles.badge, { backgroundColor: isFocused ? theme.surface : 'transparent' }]}>
@@ -80,9 +72,8 @@ function CustomTabList(props: { children?: React.ReactNode }) {
   const insets = useSafeAreaInsets();
 
   return (
-    // the +8 keeps the pill off android's own nav bar (gesture pill or 3-button row) rather
-    // than letting it sit flush against it. the pill is ~46px tall, so scroll screens reserve
-    // BottomTabInset (constants/theme.ts) above the system inset to clear it
+    // +8 clears the system nav bar; scroll screens reserve BottomTabInset
+    // (constants/theme.ts) above the safe-area inset
     <View style={[styles.tabListContainer, { paddingBottom: (insets.bottom || 12) + 8 }]}>
       <View style={[styles.innerContainer, { backgroundColor: theme.tabBarBackground, borderColor: theme.border }]}>
         {props.children}
@@ -104,8 +95,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    // larger than any plausible half-height so the bar always renders as a true rounded
-    // capsule (matches the pill buttons/search bar elsewhere), regardless of content height.
     borderRadius: 999,
     borderWidth: 1,
     paddingVertical: 2,
@@ -126,12 +115,9 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     paddingHorizontal: 4,
     borderRadius: 18,
-    // android-only quirk: a view's backgroundColor going from absent to present on an
-    // already-mounted node can render square instead of picking up borderRadius on that
-    // update — the isFocused ? surface : 'transparent' above (always-present value, never an
-    // added/removed key) is the real fix. overflow:'hidden' is belt-and-suspenders.
+    // android can drop borderRadius if backgroundColor is added after mount,
+    // so keep backgroundColor always set (surface or transparent)
     overflow: 'hidden',
   },
-  // ios tab labels are caption2 (11pt)
   label: { fontSize: 10, lineHeight: 12, fontWeight: '600' },
 });

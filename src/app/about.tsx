@@ -8,7 +8,6 @@ import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
-// real content, copied verbatim from the ios app's "From the creators" screen
 export default function AboutScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();

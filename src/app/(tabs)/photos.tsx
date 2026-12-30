@@ -18,25 +18,20 @@ import type { PresenceCaptureSource } from '@/lib/database-types';
 import { uploadPrivate } from '@/lib/storage';
 import { errorMessage, supabase } from '@/lib/supabase';
 
-// exact set from core/domain/presence/presencemodels.swift's presencemoodtag enum
+// must match the iOS mood tag set
 const MOOD_TAGS = ['cozy', 'miss you', 'excited', 'thinking of you', 'good morning', 'sleepy'];
 
 type Captured = { uri: string; mimeType: string; source: PresenceCaptureSource };
 
-// this is "bound" in the ios app — the tab always opens straight to the camera (presencefastsendflow),
-// not a history list. sent photos surface in home's "last bound" card and in timeline, where reacting
-// happens on the single-photo detail screen — not here.
 export default function PhotosScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { width: screenWidth } = useWindowDimensions();
   const { session, couple } = useSession();
 
-  // explicit width/height rather than aspectRatio: with only a ratio to go on, yoga sizes the
-  // box off its own height and leaves it pinned left instead of stretching across
+  // explicit size prevents yoga from pinning the preview left
   const previewWidth = screenWidth - Spacing.three * 2;
   const previewSize = { width: previewWidth, height: (previewWidth * 4) / 3 };
-  // the compose screen insets its photo further than the viewfinder, matching ios
   const composeWidth = screenWidth * 0.66;
   const composeSize = { width: composeWidth, height: (composeWidth * 4) / 3 };
   const [permission, requestPermission] = useCameraPermissions();
@@ -50,7 +45,7 @@ export default function PhotosScreen() {
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [cameraRef, setCameraRef] = useState<CameraView | null>(null);
-  // the tab stays mounted after you leave it — only run the camera preview while it's on screen
+  // tabs stay mounted when blurred, pause camera off-screen
   const isFocused = useIsFocused();
 
   async function onCapture() {
@@ -95,9 +90,7 @@ export default function PhotosScreen() {
         capture_source: captured.source,
       });
       if (insertError) throw insertError;
-      // mirrors ios's PresenceComposeView: the photo (and its dimmed overlay) stays on screen
-      // through a brief "Sent!" beat before returning to the camera, instead of vanishing
-      // the instant the upload finishes
+      // hold the "Sent!" overlay briefly before resetting to the camera
       setSent(true);
       await new Promise((resolve) => setTimeout(resolve, 800));
       onCancelCompose();
@@ -129,12 +122,10 @@ export default function PhotosScreen() {
     );
   }
 
-  // permission not resolved yet
   if (!permission) {
     return <ThemedView style={{ flex: 1 }} />;
   }
 
-  // denied — explain in-app rather than re-prompting the system dialog on a loop
   if (!permission.granted) {
     return (
       <ThemedView style={[styles.permissionScreen, { paddingTop: insets.top + Spacing.four }]}>
@@ -156,7 +147,6 @@ export default function PhotosScreen() {
     );
   }
 
-  // captured or picked a photo — compose a caption/mood, then actually send it
   if (captured) {
     return (
       <ThemedView style={{ flex: 1 }}>
@@ -197,7 +187,6 @@ export default function PhotosScreen() {
             </ThemedText>
           ) : null}
 
-          {/* ios pairs a small dark "back to camera" circle with a big accent send circle */}
           <View style={styles.composeButtons}>
             <Pressable onPress={onCancelCompose} style={styles.retakeCircle} disabled={sending}>
               <Ionicons name="arrow-undo" size={24} color="#ffffff" />
@@ -212,8 +201,6 @@ export default function PhotosScreen() {
           </View>
         </ScrollView>
 
-        {/* dims the whole compose screen (photo included) rather than swapping it away, so the
-            photo you just sent is still what "Sent!" appears over — mirrors ios's PresenceComposeView */}
         {sent ? (
           <View style={styles.uploadOverlay}>
             <Ionicons name="checkmark-circle" size={48} color="#34C759" />
@@ -235,7 +222,6 @@ export default function PhotosScreen() {
 
   return (
     <View style={styles.fill}>
-      {/* the viewfinder is an inset 3:4 rounded box on black, not a full-bleed preview */}
       <View style={[styles.viewfinder, previewSize, { marginTop: insets.top + Spacing.three }]}>
         {isFocused ? <CameraView ref={setCameraRef} style={styles.viewfinderCamera} facing={facing} flash={flash} /> : null}
 
@@ -257,7 +243,6 @@ export default function PhotosScreen() {
         </View>
       </View>
 
-      {/* library, shutter, flip — centered in the black space under the viewfinder */}
       <View style={[styles.controlsRow, { paddingBottom: insets.bottom + BottomTabInset }]}>
         <Pressable onPress={onPickFromLibrary} style={[styles.sideButton, styles.librarySquare]}>
           <Ionicons name="images" size={26} color="#ffffff" />
@@ -294,7 +279,7 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   uploadOverlayText: { color: '#ffffff' },
-  // 3:4 is the camera's own portrait aspect, so the preview fills the box without stretching
+  // 3:4 matches the camera sensor aspect without stretching
   viewfinder: {
     alignSelf: 'center',
     borderRadius: 28,
@@ -328,10 +313,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  // ios uses a rounded square for the library button and a circle for the flip button
   librarySquare: { borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.14)' },
   flipCircle: { borderRadius: 28, backgroundColor: 'rgba(255,255,255,0.14)' },
-  // three concentric rings, same as ios: white outline, accent band, white centre
   shutterOuter: {
     width: 76,
     height: 76,
@@ -377,7 +360,7 @@ const styles = StyleSheet.create({
     borderWidth: 4,
     borderColor: '#ffffff',
   },
-  // keeps the send circle centered while the retake circle sits on the left, like ios
+  // balances retakeCircle so sendCircle stays centered
   composeSpacer: { width: 64 },
   permissionScreen: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: Spacing.two, padding: Spacing.four },
   permissionIcon: { marginBottom: Spacing.two },

@@ -11,8 +11,6 @@ type NBListRowProps = {
   trailing?: string;
 };
 
-// mirrors the nav-row pattern used throughout profileview.swift / settingsplaceholderview.swift:
-// leading accent icon, title, trailing chevron. tap to navigate.
 export function NBListRow({ icon, title, onPress, trailing }: NBListRowProps) {
   const theme = useTheme();
 
@@ -33,8 +31,6 @@ export function NBListRow({ icon, title, onPress, trailing }: NBListRowProps) {
 }
 
 const styles = StyleSheet.create({
-  // ios settingsRow (settings + profile): 12pt gap, 28pt icon column, 4pt vertical padding — the 12pt
-  // between rows comes from the card's own gap
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 4 },
   icon: { width: 28, marginRight: 12, textAlign: 'center' },
   title: { flex: 1 },

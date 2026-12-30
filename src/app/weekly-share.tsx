@@ -12,9 +12,6 @@ import { useTheme } from '@/hooks/use-theme';
 import type { WeeklyShareKind } from '@/lib/database-types';
 import { normalizedWeeklyShareUrl, upsertWeeklyShare } from '@/lib/weekly-share';
 
-// port of features/weeklyshare/createweeklysharesheet.swift — a compose-only form. it always
-// replaces whatever the couple has featured this week, it never shows/edits the existing share
-// in place (that read-only view lives on the home card, not here).
 const KINDS: { id: WeeklyShareKind; label: string }[] = [
   { id: 'message', label: 'Message' },
   { id: 'quote', label: 'Quote' },

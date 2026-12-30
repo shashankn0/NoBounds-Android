@@ -11,18 +11,14 @@ type PetSpriteProps = {
   animation?: PetAnimation;
   scale?: number;
   flipHorizontally?: boolean;
-  // freezes the sprite on its first frame — mirrors ios's PetSpriteView `paused` (used while napping)
   paused?: boolean;
 };
 
-// mirrors core/pet/petspriteview.swift — crops one frame out of a horizontal sprite-sheet png,
-// advancing frames on a timer instead of swift's timelineview(.animation(...))
 export function PetSprite({ speciesKey, animation = 'idle', scale = 2, flipHorizontally = false, paused = false }: PetSpriteProps) {
   const [frame, setFrame] = useState(0);
   const info = PET_SPECIES[speciesKey];
   const frameCount = info.frames[animation];
-  // tab screens stay mounted when you leave them, so an unfocused sprite must stop ticking — four
-  // sprites at 8fps each were a constant background re-render load on the js thread
+  // pause sprite timer when tab is blurred to avoid background 8fps re-renders
   const focused = useIsFocused();
 
   useEffect(() => {

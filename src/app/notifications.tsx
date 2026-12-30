@@ -13,7 +13,6 @@ import type { AppNotification } from '@/lib/database-types';
 import { routeForNotification } from '@/lib/notification-router';
 import { fetchNotifications, markAllNotificationsRead, markNotificationRead } from '@/lib/notifications';
 
-// port of features/notifications/notificationcenterview.swift + notificationrowview.swift
 const TYPE_ICON: Record<string, keyof typeof Ionicons.glyphMap> = {
   presence_new_photo: 'images',
   reaction_photo: 'images',
@@ -78,7 +77,7 @@ export default function NotificationsScreen() {
     try {
       await markNotificationRead(notification.id);
     } catch {
-      // best-effort — worst case it just shows as unread again next load
+      // best-effort, unread state persists until next read
     }
   }
 

@@ -4,9 +4,6 @@ import Svg, { Circle, Defs, LinearGradient, Stop } from 'react-native-svg';
 
 import { useTheme } from '@/hooks/use-theme';
 
-// mirrors ios's automatic toolbar-button styling on a plain Image(systemName:) action item —
-// a circular, surface-tinted bubble with a soft top highlight (ios's "glass" material effect),
-// used for standalone icon actions like the "+" add button instead of a flat text pill
 export function HeaderIconButton({
   icon,
   onPress,
