@@ -1,7 +1,9 @@
 import { supabase } from '@/lib/supabase';
 import type { CostLevel, CoupleDateIdea, DateIdeaCategory, DateIdeaMode, DateIdeaSetting, DateIdeaStar, DateIdeaTemplate, TimeOfDay } from '@/lib/database-types';
 
-// curated catalog, shared across every couple
+export const COST_LABEL: Record<CostLevel, string> = { free: 'Free', low: '$', medium: '$$', high: '$$$' };
+export const SETTING_LABEL: Record<DateIdeaSetting, string> = { indoor: 'Indoor', outdoor: 'Outdoor', either: 'Anywhere' };
+
 export async function fetchDateIdeaTemplates(): Promise<DateIdeaTemplate[]> {
   const { data, error } = await supabase
     .from('date_idea_templates')
@@ -12,7 +14,6 @@ export async function fetchDateIdeaTemplates(): Promise<DateIdeaTemplate[]> {
   return (data as DateIdeaTemplate[]) ?? [];
 }
 
-// newest first — matches ios's fetchCoupleIdeas so a just-created idea shows up top of "Yours"
 export async function fetchCoupleDateIdeas(coupleId: string): Promise<CoupleDateIdea[]> {
   const { data, error } = await supabase
     .from('couple_date_ideas')
@@ -71,7 +72,7 @@ export async function fetchStars(coupleId: string): Promise<DateIdeaStar[]> {
   return (data as DateIdeaStar[]) ?? [];
 }
 
-// exactly one of templateId/coupleIdeaId should be passed
+// pass exactly one of templateId or coupleIdeaId
 export async function starDateIdea(coupleId: string, templateId: string | null, coupleIdeaId: string | null): Promise<void> {
   const { data: userData } = await supabase.auth.getUser();
   const userId = userData.user?.id;

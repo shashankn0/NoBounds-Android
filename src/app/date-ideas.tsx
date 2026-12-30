@@ -13,6 +13,8 @@ import { ThemedView } from '@/components/themed-view';
 import { useSession } from '@/contexts/session-context';
 import { useTheme } from '@/hooks/use-theme';
 import {
+  COST_LABEL,
+  SETTING_LABEL,
   deleteDateIdea,
   fetchCoupleDateIdeas,
   fetchDateIdeaTemplates,
@@ -22,9 +24,6 @@ import {
 } from '@/lib/date-ideas';
 import type { CostLevel, CoupleDateIdea, DateIdeaCategory, DateIdeaMode, DateIdeaSetting, DateIdeaStar, DateIdeaTemplate, TimeOfDay } from '@/lib/database-types';
 
-// port of features/dateideas/dateideasbrowseview.swift — curated + couple-created ideas, split
-// by virtual/in-person mode, with a shared "bucket list" of starred ideas and a "+" to add your
-// own.
 type Idea = {
   id: string;
   title: string;
@@ -56,8 +55,6 @@ const CATEGORY_ICON: Record<DateIdeaCategory, keyof typeof Ionicons.glyphMap> = 
   creative: 'color-palette',
   games: 'game-controller',
 };
-const COST_LABEL: Record<CostLevel, string> = { free: 'Free', low: '$', medium: '$$', high: '$$$' };
-const SETTING_LABEL: Record<DateIdeaSetting, string> = { indoor: 'Indoor', outdoor: 'Outdoor', either: 'Anywhere' };
 const TIME_LABEL: Record<TimeOfDay, string> = { morning: 'Morning', afternoon: 'Afternoon', evening: 'Evening', any: 'Anytime' };
 
 function durationLabel(minutes: number): string {

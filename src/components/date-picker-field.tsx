@@ -5,10 +5,9 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 import { dateKey } from '@/lib/habits';
-import { getMonthGrid } from '@/lib/mock/calendar';
+import { getMonthGrid } from '@/lib/calendar-grid';
 
-// a label + date pill that expands an inline month grid, like ios's compact DatePicker inside a
-// popover. pure js (no native date-picker module in this project), values are local yyyy-mm-dd.
+// pure js picker (no native date-picker dependency), values are local yyyy-mm-dd
 export function DatePickerField({
   label,
   value,
@@ -18,7 +17,6 @@ export function DatePickerField({
   label: string;
   value: string;
   onChange: (next: string) => void;
-  // yyyy-mm-dd — days before this are disabled (e.g. an end date can't precede the start)
   minDate?: string;
 }) {
   const theme = useTheme();
@@ -110,7 +108,6 @@ function parse(key: string): Date {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  // ios compact DatePicker pill
   pill: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, borderWidth: 1 },
   picker: { marginTop: 8, gap: 4 },
   monthRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 4, paddingBottom: 4 },

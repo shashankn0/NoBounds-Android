@@ -18,20 +18,18 @@ import { useTheme } from '@/hooks/use-theme';
 import type { FlashcardCard, FlashcardLanguage, FlashcardMastery, PetMessage, UserPet } from '@/lib/database-types';
 import { errorMessage } from '@/lib/supabase';
 import { fetchCards, fetchDecks, fetchProgress, updateCardProgress } from '@/lib/flashcards';
-import { mockGames } from '@/lib/mock/play';
+import { games } from '@/lib/games';
 import { fetchLastOpenedAt, fetchPetMessages, fetchPets, isPresenceNapping, petMood, sendPetMessage } from '@/lib/pets';
 
-// messages stay visible as a speech bubble for 12h — matches petmodels.swift's displaywindow
+// same 12h speech-bubble window as the iOS app
 const MESSAGE_DISPLAY_WINDOW_MS = 12 * 60 * 60 * 1000;
-// mirrors playtabview.swift's pollInterval — keeps pets/messages in sync with the partner's
-// device while this tab is open, not just on next focus
+// poll while open so partner updates appear without refocusing
 const POLL_INTERVAL_MS = 30_000;
 
 type Board = (null | 'X' | 'O')[];
 
 const BOARD_GAP = 11;
 
-// rows, then columns, then the two diagonals
 const WINNING_LINES = [
   [0, 1, 2],
   [3, 4, 5],
@@ -43,7 +41,6 @@ const WINNING_LINES = [
   [2, 4, 6],
 ];
 
-// returns the winner along with the line that won, so the board can highlight it
 function findWin(board: Board): { player: 'X' | 'O'; line: number[] } | null {
   for (const line of WINNING_LINES) {
     const [a, b, c] = line;
@@ -54,7 +51,6 @@ function findWin(board: Board): { player: 'X' | 'O'; line: number[] } | null {
   return null;
 }
 
-// fully local, no backend — real multiplayer would need a shared game-state table
 function TicTacToe() {
   const theme = useTheme();
   const { width: screenWidth } = useWindowDimensions();
@@ -69,7 +65,6 @@ function TicTacToe() {
   const cellSize = (boardWidth - BOARD_GAP * 2) / 3;
 
   function play(index: number) {
-    // occupied cells and finished games both ignore taps
     if (board[index] || win || isDraw) return;
     const next = [...board];
     next[index] = turn;
@@ -163,8 +158,6 @@ function summarize(cards: FlashcardCard[], progress: ProgressMap) {
   return { newCount, practiceCount, solidCount, starredCount, masteryPercent: total > 0 ? Math.round((solidCount / total) * 100) : 0 };
 }
 
-// mirrors ios's FlashcardStudySession.buildQueue(): cards needing more practice are weighted to
-// come up more often, then any single card is capped at 2 appearances so the round stays varied
 function buildQueue(cards: FlashcardCard[], progress: ProgressMap, focus: FlashcardStudyFocus): number[] {
   const progressFor = (i: number) => progress[cards[i].id] ?? DEFAULT_CARD_PROGRESS;
 
@@ -195,7 +188,6 @@ function buildQueue(cards: FlashcardCard[], progress: ProgressMap, focus: Flashc
   });
 
   if (queue.length === 0 && focus === 'all') {
-    // nothing left to learn — a light recap of starred cards instead of an empty round
     return shuffled(cards.map((_, i) => i).filter((i) => progressFor(i).isStarred));
   }
   return queue.length > 0 ? queue : shuffled(candidates);
@@ -241,8 +233,7 @@ function Flashcards({ language, title }: { language: FlashcardLanguage; title: s
     } finally {
       setLoading(false);
     }
-    // focus is deliberately excluded: switching the focus picker rebuilds locally (applyFocus)
-    // rather than refetching, so this should only re-run when the language actually changes
+    // focus switches rebuild locally via restart(), so only refetch on language change
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [language]);
 
@@ -252,7 +243,6 @@ function Flashcards({ language, title }: { language: FlashcardLanguage; title: s
     }, [load])
   );
 
-  // local-first rebuild, no network round-trip — matches ios's applyFocus/restartSession
   function restart(nextFocus: FlashcardStudyFocus, cardsArg: FlashcardCard[] = cards, progressArg: ProgressMap = progress) {
     setFocus(nextFocus);
     const nextQueue = buildQueue(cardsArg, progressArg, nextFocus);
@@ -495,20 +485,16 @@ export default function PlayScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { session, couple } = useSession();
-  const [activeGame, setActiveGame] = useState<(typeof mockGames)[number]['id'] | null>(null);
+  const [activeGame, setActiveGame] = useState<(typeof games)[number]['id'] | null>(null);
   const [pets, setPets] = useState<UserPet[]>([]);
-  // sender_user_id -> text, precomputed at fetch time (not render time) so the 12h window
-  // check only ever calls Date.now() from an event handler, never from the render body
+  // precomputed at fetch time so render never reads Date.now()
   const [visibleMessages, setVisibleMessages] = useState<Record<string, string>>({});
-  // owner user id -> true when that owner hasn't opened the app in 2h+ (their pet naps). computed at
-  // fetch time, like visibleMessages, so render never reads the clock
+  // precomputed at fetch time so render never reads the clock
   const [awayUserIds, setAwayUserIds] = useState<Record<string, boolean>>({});
   const [messageText, setMessageText] = useState('');
   const [sending, setSending] = useState(false);
-  // locked while a draw-and-guess stroke is in progress — android's ScrollView can otherwise
-  // steal the touch mid-stroke and cut the line short. this must be imperative (setNativeProps),
-  // not a re-rendered `scrollEnabled` prop — toggling it via state during an active touch causes
-  // the native ScrollView to reconfigure itself, which was itself terminating the gesture early
+  // disable parent scroll imperatively during strokes: Android ScrollView steals touches,
+  // and toggling scrollEnabled via state reconfigures the native view mid-gesture
   const gameScrollRef = useRef<ScrollView>(null);
   const onDrawStart = useCallback(() => {
     gameScrollRef.current?.setNativeProps({ scrollEnabled: false });
@@ -522,7 +508,7 @@ export default function PlayScreen() {
     fetchPets(couple.id)
       .then(setPets)
       .catch(() => {});
-    // ios's PetPresenceRule: only the partner's pet follows their presence; yours only rests at night
+    // only the partner's pet uses presence napping; yours only rests at night
     if (couple.partnerId) {
       const partnerId = couple.partnerId;
       fetchLastOpenedAt(partnerId)
@@ -562,19 +548,17 @@ export default function PlayScreen() {
       setMessageText('');
       loadPetArea();
     } catch {
-      // best-effort — the composer just keeps whatever text was typed on failure
+      // keep typed draft on failure
     } finally {
       setSending(false);
     }
   }
 
-  // simple in-screen router: showing a game swaps the whole body, no nested navigation
   if (activeGame) {
     return (
       <ThemedView style={{ flex: 1 }}>
-        {/* ios gives each game its own screen: back button + the game's name, centered */}
         <FormHeader
-          title={mockGames.find((game) => game.id === activeGame)?.title ?? 'Games'}
+          title={games.find((game) => game.id === activeGame)?.title ?? 'Games'}
           leftIcon="chevron-back"
           onLeftPress={() => setActiveGame(null)}
         />
@@ -665,7 +649,6 @@ export default function PlayScreen() {
                       key={pet.id}
                       onPress={() => router.push({ pathname: '/pet', params: { petId: pet.id } })}
                       style={[styles.petRow, index === 0 && !!partnerPet && { borderBottomWidth: 1, borderColor: theme.separator }]}>
-                      {/* ios PetPlaySection.petRow: name / bio / meters stacked, chevron trailing */}
                       <View style={styles.petRowText}>
                         <ThemedText type="smallBold">{pet.name}</ThemedText>
                         <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
@@ -691,12 +674,11 @@ export default function PlayScreen() {
           </>
         )}
 
-        {/* ios PlayGamesSection: NBTitleText("Games") */}
         <ThemedText type="title" style={styles.sectionHeading}>
           Games
         </ThemedText>
         <View style={styles.grid}>
-          {mockGames.map((game) => (
+          {games.map((game) => (
             <Pressable key={game.id} onPress={() => setActiveGame(game.id)} style={styles.gridItem}>
               <NBCard style={styles.gridCard}>
                 <View style={styles.gridCardTop}>
@@ -729,13 +711,13 @@ const styles = StyleSheet.create({
   centered: { alignItems: 'center', gap: 4 },
   body: { marginTop: 12 },
   composerRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  composerInput: { flex: 1, fontSize: 14, paddingVertical: 4 }, // ios composer field is .subheadline
+  composerInput: { flex: 1, fontSize: 14, paddingVertical: 4 },
   rowsCard: { paddingVertical: 4 },
   petRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
   petRowText: { flex: 1, gap: 4 },
   petMeters: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   petMeter: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  miniMeterTrack: { width: 56, height: 4, borderRadius: 2, overflow: 'hidden' }, // ios ProgressView width 56
+  miniMeterTrack: { width: 56, height: 4, borderRadius: 2, overflow: 'hidden' },
   miniMeterFill: { height: '100%', borderRadius: 2 },
   centeredText: { textAlign: 'center' },
   emptyIcon: { fontSize: 40 },

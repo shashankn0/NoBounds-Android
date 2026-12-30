@@ -9,7 +9,7 @@ import { NBSecondaryButton } from '@/components/nb-button';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 import type { CostLevel, DateIdeaCategory, DateIdeaMode, DateIdeaSetting, TimeOfDay } from '@/lib/database-types';
-import { fetchCoupleDateIdeas, fetchDateIdeaTemplates } from '@/lib/date-ideas';
+import { COST_LABEL, SETTING_LABEL, fetchCoupleDateIdeas, fetchDateIdeaTemplates } from '@/lib/date-ideas';
 
 type Idea = {
   id: string;
@@ -39,17 +39,12 @@ const CATEGORY_LABEL: Record<DateIdeaCategory, string> = {
   games: 'Games',
 };
 
-// matches ios's DateIdeaCostLevel.displayLabel exactly — shared with gift ideas
-const COST_LABEL: Record<CostLevel, string> = { free: 'Free', low: '$', medium: '$$', high: '$$$' };
-const SETTING_LABEL: Record<DateIdeaSetting, string> = { indoor: 'Indoor', outdoor: 'Outdoor', either: 'Anywhere' };
 const TIME_LABEL: Record<TimeOfDay, string> = { morning: 'Morning', afternoon: 'Afternoon', evening: 'Evening', any: 'Any time' };
 
 function durationLabel(minutes: number): string {
   return minutes % 60 === 0 ? `${minutes / 60} hr` : `${minutes} min`;
 }
 
-// mirrors ios's HomeDateIdeasCard, minus the reunion-aware virtual/in-person mode switch —
-// android doesn't track a couple's reunion date yet, so this always picks from every idea
 export function HomeDateIdeasCard({ coupleId }: { coupleId: string }) {
   const theme = useTheme();
   const [ideas, setIdeas] = useState<Idea[]>([]);
@@ -86,7 +81,7 @@ export function HomeDateIdeasCard({ coupleId }: { coupleId: string }) {
         })),
       ]);
     } catch {
-      // this is a home summary card — the full /date-ideas screen shows the real error state
+      // summary card only, /date-ideas shows errors
     } finally {
       setLoading(false);
     }
@@ -98,7 +93,6 @@ export function HomeDateIdeasCard({ coupleId }: { coupleId: string }) {
     }, [load])
   );
 
-  // rotates daily so the card changes without extra taps, same idea as the gift-ideas card
   const featured = useMemo(() => {
     if (ideas.length === 0) return null;
     return ideas[(daySeed + shuffleOffset) % ideas.length];

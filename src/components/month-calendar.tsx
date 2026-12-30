@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { HabitRow } from '@/components/habit-row';
 import { ThemedText } from '@/components/themed-text';
@@ -20,36 +20,24 @@ import {
   type HabitDayStatus,
 } from '@/lib/habits';
 import { fetchImportantDates } from '@/lib/important-dates';
-import { getMonthGrid, getWeekDays } from '@/lib/mock/calendar';
+import { getMonthGrid, getWeekDays, isSameDay } from '@/lib/calendar-grid';
 import { fetchReunionDates, isReunionDay, subscribeReunionChanges } from '@/lib/reunion';
 
 type DisplayMode = 'month' | 'week';
 
-// "all habits done" cells use the palette's highlightSuccess tint (green) and reunion days use
-// highlightReunion (blue), same tokens as ios's CalendarDayHighlight; reunion wins over all-done
 const NO_REUNION: { startDate: string | null; endDate: string | null } = { startDate: null, endDate: null };
 
-// same calendar day, ignoring time
-function isSameDay(a: Date, b: Date) {
-  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
-}
-
-// same calendar month
 function isSameMonth(a: Date, b: Date) {
   return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth();
 }
 
-// mirrors calendarsectionview in ../nobounds/nobounds/features/calendar: month/week toggle,
-// weekday header + grid or a horizontal week strip, legend, and a "+" button for new habit /
-// new important date (habit-form.tsx). prev/next arrows page the viewed month or week; a
-// "today" link jumps back when you've navigated away from the current one.
 export const MonthCalendar = memo(function MonthCalendar() {
   const theme = useTheme();
   const { session, couple } = useSession();
   const today = new Date();
   const [mode, setMode] = useState<DisplayMode>('month');
-  const [viewedDate, setViewedDate] = useState(today); // month/week currently on screen
-  const [selectedDate, setSelectedDate] = useState(today); // tapped day
+  const [viewedDate, setViewedDate] = useState(today);
+  const [selectedDate, setSelectedDate] = useState(today);
   const [habits, setHabits] = useState<Habit[]>([]);
   const [completions, setCompletions] = useState<HabitCompletion[]>([]);
   const [importantDates, setImportantDates] = useState<ImportantDate[]>([]);
@@ -62,9 +50,7 @@ export const MonthCalendar = memo(function MonthCalendar() {
   const viewedMonth = viewedDate.getMonth();
   const reunion = coupleId ? reunionState : NO_REUNION;
 
-  // paging months/weeks used to refetch everything from the network on every tap, and the day cells
-  // each re-scanned every completion — that's what made stepping through months laggy. now a wide
-  // window of completions is fetched once and only refetched when you page outside it.
+  // cache a wide completion window and only refetch when paging outside it
   const loadedRangeRef = useRef<{ from: string; to: string } | null>(null);
   const habitsRef = useRef<Habit[]>([]);
   const requestRef = useRef(0);
@@ -73,8 +59,7 @@ export const MonthCalendar = memo(function MonthCalendar() {
     viewedRef.current = { year: viewedYear, month: viewedMonth };
   }, [viewedYear, viewedMonth]);
 
-  // full = also refetch habits + important dates (focus / after a toggle); otherwise only the
-  // completions window is extended around the viewed month
+  // full refreshes habits and dates; paging only extends the completion window
   const load = useCallback(
     async (year: number, month: number, full: boolean) => {
       const request = ++requestRef.current;
@@ -90,38 +75,34 @@ export const MonthCalendar = memo(function MonthCalendar() {
           ),
           full ? fetchImportantDates() : Promise.resolve(null),
         ]);
-        if (request !== requestRef.current) return; // a newer load superseded this one
+        if (request !== requestRef.current) return; // drop stale load response
         habitsRef.current = habitRows;
         loadedRangeRef.current = { from: dateKey(from), to: dateKey(to) };
         setHabits(habitRows);
         setCompletions(completionRows);
         if (dateRows) setImportantDates(dateRows);
       } catch {
-        // the calendar card is a summary — calendar's own screen shows the real error state.
+        // summary card only, calendar screen shows errors
       }
     },
     [coupleId]
   );
 
-  // fresh habits/completions whenever the tab regains focus (e.g. back from the day sheet)
   useFocusEffect(
     useCallback(() => {
       load(viewedRef.current.year, viewedRef.current.month, true);
     }, [load])
   );
 
-  // paging: only hit the network when the month (plus a month either side) isn't already loaded
   useEffect(() => {
     const range = loadedRangeRef.current;
-    if (!range) return; // the focus load above does the first fetch
+    if (!range) return; // initial fetch comes from the focus effect above
     const needFrom = dateKey(new Date(viewedYear, viewedMonth - 1, 1));
     const needTo = dateKey(new Date(viewedYear, viewedMonth + 2, 0));
     if (needFrom >= range.from && needTo <= range.to) return;
     load(viewedYear, viewedMonth, false);
   }, [viewedYear, viewedMonth, load]);
 
-  // the reunion comes from the same couples.reunion_* the "Paired with" popover edits, and
-  // refreshes the moment either editor saves
   useEffect(() => {
     if (!coupleId) return;
     let cancelled = false;
@@ -140,7 +121,7 @@ export const MonthCalendar = memo(function MonthCalendar() {
     };
   }, [coupleId]);
 
-  // prebuilt lookups so each of the ~42 day cells is O(1) instead of scanning every date/completion
+  // index by date so day cells do O(1) lookups
   const importantDateKeys = useMemo(() => {
     const yearly = new Set<string>();
     const exact = new Set<string>();
@@ -166,8 +147,6 @@ export const MonthCalendar = memo(function MonthCalendar() {
     return importantDateKeys.exact.has(key) || importantDateKeys.yearly.has(key.slice(5));
   }
 
-  // mirrors ios's CalendarViewModel.daySummary(for:) — satisfied vs total habits that apply
-  // that day, resolved against both partners' completions (only that day's rows are scanned)
   const daySummary = useCallback(
     (day: Date) => {
       if (!currentUserId) return { satisfied: 0, total: 0 };
@@ -178,21 +157,18 @@ export const MonthCalendar = memo(function MonthCalendar() {
     [habits, completionsByDate, currentUserId, partnerId]
   );
 
-  // mirrors ios's CalendarViewModel.dayHighlight: reunion day beats all-habits-done
+  // reunion highlight takes precedence over all-habits-done
   function dayFill(day: Date, allDone: boolean): string | undefined {
     if (isReunionDay(dateKey(day), reunion.startDate, reunion.endDate)) return theme.highlightReunion;
     if (allDone) return theme.highlightSuccess;
     return undefined;
   }
 
-  // jump both viewed + selected date back to today
   function goToToday() {
     setViewedDate(today);
     setSelectedDate(today);
   }
 
-  // mirrors ios's CalendarViewModel.selectDate: tapping any day (month grid or week strip)
-  // opens that day's habits/important-dates/activity sheet
   function openDay(date: Date) {
     setSelectedDate(date);
     router.push({ pathname: '/day-habits', params: { date: dateKey(date) } });
@@ -211,7 +187,12 @@ export const MonthCalendar = memo(function MonthCalendar() {
   }
 
   async function onToggleSelected(status: HabitDayStatus) {
-    await setHabitCompletion(status.habit.id, status.dateKey, !status.myCompleted);
+    try {
+      await setHabitCompletion(status.habit.id, status.dateKey, !status.myCompleted);
+    } catch {
+      Alert.alert('Could not update habit', 'Check your connection and try again.');
+      return;
+    }
     await load(viewedYear, viewedMonth, true);
   }
 
@@ -221,8 +202,6 @@ export const MonthCalendar = memo(function MonthCalendar() {
   const isViewingCurrentPeriod =
     mode === 'month' ? isSameMonth(viewedDate, today) : weekDays.some((d) => isSameDay(d.fullDate, today));
 
-  // the inline habit list under the week strip — mirrors ios's WeekStripView, which shows the
-  // selected day's habits directly on the page (separate from the day-detail sheet a tap opens)
   const selectedStatuses = useMemo(
     () => (currentUserId ? todaysDayStatuses(habits, completions, currentUserId, partnerId, selectedDate) : []),
     [habits, completions, currentUserId, partnerId, selectedDate]
@@ -258,7 +237,6 @@ export const MonthCalendar = memo(function MonthCalendar() {
       ) : null}
 
       {mode === 'month' ? (
-        // full grid: weekday header row + one row per week
         <>
           <View style={styles.weekRow}>
             {weekdayLabels.map((label) => (
@@ -313,7 +291,6 @@ export const MonthCalendar = memo(function MonthCalendar() {
           ))}
         </>
       ) : (
-        // scrollable strip of day chips, plus the selected day's habits inline below
         <>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.weekStrip}>
             {weekDays.map((day) => {
@@ -420,7 +397,6 @@ const styles = StyleSheet.create({
   todayLink: { marginBottom: 8 },
   weekRow: { flexDirection: 'row' },
   cell: { flex: 1, textAlign: 'center', paddingVertical: 6 },
-  // ios MonthCalendarGrid: 44pt min cell height, 8pt radius, 1pt today border
   dayCell: { alignItems: 'center', justifyContent: 'center', gap: 2, minHeight: 44, borderRadius: 8, borderWidth: 1, borderColor: 'transparent' },
   weekdayLabel: { fontSize: 11, lineHeight: 15, fontWeight: '600' },
   dayNumber: { fontSize: 14, lineHeight: 18 },
@@ -435,7 +411,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 2,
     borderWidth: 1,
-    borderRadius: 10, // ios WeekStripView
+    borderRadius: 10,
     paddingVertical: 8,
     paddingHorizontal: 12,
     minWidth: 56,

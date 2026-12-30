@@ -2,8 +2,8 @@ import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
+import { isSameDay } from '@/lib/calendar-grid';
 
-// port of features/prompt/components/promptdateseparatorview.swift
 export function PromptDateSeparator({ dateOnly }: { dateOnly: string }) {
   const theme = useTheme();
 
@@ -29,9 +29,6 @@ function label(dateOnly: string): string {
   return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
-function isSameDay(a: Date, b: Date): boolean {
-  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
-}
 
 const styles = StyleSheet.create({
   row: { alignItems: 'center', paddingVertical: 8 },

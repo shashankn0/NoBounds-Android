@@ -7,10 +7,7 @@ export type MiniGame = {
   icon: keyof typeof Ionicons.glyphMap;
 };
 
-// matches playgame enum in ../nobounds/nobounds/features/play/playgame.swift
-// (ios icons: grid, character.book.closed, character.ja, pencil.and.scribble — japanese and the
-// pencil glyph don't exist in ionicons, so language-outline/brush-outline stand in)
-export const mockGames: MiniGame[] = [
+export const games: MiniGame[] = [
   { id: 'tic-tac-toe', title: 'Tic-Tac-Toe', subtitle: 'Classic 3×3', icon: 'grid' },
   { id: 'spanish-flashcards', title: 'Spanish Flashcards', subtitle: '180 words & phrases', icon: 'book' },
   { id: 'japanese-flashcards', title: 'Japanese Flashcards', subtitle: '180 words & phrases', icon: 'language' },

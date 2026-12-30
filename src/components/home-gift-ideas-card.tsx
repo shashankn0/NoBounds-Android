@@ -9,6 +9,7 @@ import { NBSecondaryButton } from '@/components/nb-button';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 import type { CostLevel, GiftKind, GiftRecipient } from '@/lib/database-types';
+import { COST_LABEL } from '@/lib/date-ideas';
 import { fetchCoupleGiftIdeas, fetchGiftIdeaTemplates } from '@/lib/gift-ideas';
 
 type Idea = { id: string; title: string; summary: string | null; kind: GiftKind; recipient: GiftRecipient; cost_level: CostLevel };
@@ -17,10 +18,6 @@ const KIND_ICON: Record<GiftKind, keyof typeof Ionicons.glyphMap> = { gift: 'gif
 const KIND_LABEL: Record<GiftKind, string> = { gift: 'Gift', act_of_service: 'Act of service' };
 const RECIPIENT_LABEL: Record<GiftRecipient, string> = { boy: 'For: Boy', girl: 'For: Girl', other: 'For: Anyone' };
 const RECIPIENT_ICON: Record<GiftRecipient, keyof typeof Ionicons.glyphMap> = { boy: 'man', girl: 'woman', other: 'person' };
-// matches ios's DateIdeaCostLevel.displayLabel exactly — gift ideas reuse that same enum
-const COST_LABEL: Record<CostLevel, string> = { free: 'Free', low: '$', medium: '$$', high: '$$$' };
-
-// mirrors ios's HomeGiftIdeasCard — a daily-rotating featured idea with a shuffle
 export function HomeGiftIdeasCard({ coupleId }: { coupleId: string }) {
   const theme = useTheme();
   const [ideas, setIdeas] = useState<Idea[]>([]);
@@ -37,7 +34,7 @@ export function HomeGiftIdeasCard({ coupleId }: { coupleId: string }) {
         ...coupleIdeas.map((c) => ({ id: c.id, title: c.title, summary: c.summary, kind: c.kind, recipient: c.recipient, cost_level: c.cost_level })),
       ]);
     } catch {
-      // this is a home summary card — the full /gifts screen shows the real error state
+      // summary card only, /gifts shows errors
     } finally {
       setLoading(false);
     }

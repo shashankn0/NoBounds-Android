@@ -13,10 +13,9 @@ import { ThemedView } from '@/components/themed-view';
 import { useSession } from '@/contexts/session-context';
 import { useTheme } from '@/hooks/use-theme';
 import type { CostLevel, CoupleGiftIdea, GiftIdeaTemplate, GiftKind, GiftRecipient } from '@/lib/database-types';
+import { COST_LABEL } from '@/lib/date-ideas';
 import { deleteGiftIdea, fetchCoupleGiftIdeas, fetchGiftIdeaTemplates } from '@/lib/gift-ideas';
 
-// port of features/gifts/giftideasbrowseview.swift — curated + couple-created ideas, split by
-// kind (gift / act of service), filterable by recipient, with a "+" to add your own.
 type Idea = { id: string; title: string; summary: string | null; kind: GiftKind; recipient: GiftRecipient; cost_level: CostLevel; isCustom: boolean };
 
 const KINDS: { id: GiftKind; label: string }[] = [
@@ -28,9 +27,6 @@ const KIND_ICON: Record<GiftKind, keyof typeof Ionicons.glyphMap> = { gift: 'gif
 const RECIPIENTS: GiftRecipient[] = ['boy', 'girl', 'other'];
 const RECIPIENT_LABEL: Record<GiftRecipient, string> = { boy: 'Boy', girl: 'Girl', other: 'Other' };
 const RECIPIENT_ICON: Record<GiftRecipient, keyof typeof Ionicons.glyphMap> = { boy: 'man', girl: 'woman', other: 'person' };
-// matches ios's DateIdeaCostLevel.displayLabel exactly — gift ideas reuse that same enum
-const COST_LABEL: Record<CostLevel, string> = { free: 'Free', low: '$', medium: '$$', high: '$$$' };
-
 export default function GiftsScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
