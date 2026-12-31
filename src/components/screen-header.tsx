@@ -33,13 +33,16 @@ export function ScreenHeader({ showPairing = false }: ScreenHeaderProps) {
     <View style={[styles.row, { paddingTop: insets.top + 4 }]}>
       <Pressable
         onPress={() => router.push('/notifications')}
+        accessibilityRole="button"
+        accessibilityLabel="Notifications"
+        hitSlop={8}
         style={[styles.iconButton, hasUnread && { backgroundColor: theme.accentMuted + '59' }]}>
         <Ionicons name="notifications" size={17} color={hasUnread ? theme.accent : theme.textPrimary} />
       </Pressable>
 
       {showPairing && couple ? (
         <>
-          <Pressable onPress={() => setShowReunionPopover(true)} style={[styles.centerLabel, styles.pairingRow]} hitSlop={8}>
+          <Pressable onPress={() => setShowReunionPopover(true)} style={[styles.centerLabel, styles.pairingRow]} hitSlop={{ top: 8, bottom: 8 }}>
             <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
               Paired with: {couple.partnerName?.trim() || 'partner'}
             </ThemedText>
@@ -58,6 +61,9 @@ export function ScreenHeader({ showPairing = false }: ScreenHeaderProps) {
 
       <Pressable
         onPress={() => router.push('/profile')}
+        accessibilityRole="button"
+        accessibilityLabel="Profile"
+        hitSlop={8}
         style={[styles.avatarButton, { backgroundColor: theme.accentMuted }]}>
         {featuredAvatarUrl ? (
           <Image source={{ uri: featuredAvatarUrl }} style={styles.avatarImage} resizeMethod="resize" />
@@ -93,7 +99,8 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   avatarImage: { width: 32, height: 32 },
-  centerLabel: { flex: 1, alignItems: 'center' },
+  // leaves room for the icons' own touch areas
+  centerLabel: { flex: 1, alignItems: 'center', marginHorizontal: 8 },
   pairingRow: { flexDirection: 'row', justifyContent: 'center' },
   chevron: { marginLeft: 4 },
 });

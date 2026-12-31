@@ -9,6 +9,7 @@ import { CycleCalendar } from '@/components/cycle-calendar';
 import { FormHeader } from '@/components/form-header';
 import { NBCard } from '@/components/nb-card';
 import { NBPrimaryButton, NBSecondaryButton } from '@/components/nb-button';
+import { NBSkeletonCard } from '@/components/nb-skeleton';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { useSession } from '@/contexts/session-context';
@@ -168,9 +169,9 @@ export default function CycleTrackingScreen() {
       <ThemedView style={{ flex: 1 }}>
         <FormHeader title="Cycle tracking" leftLabel="Back" onLeftPress={() => router.back()} />
         <View style={styles.container}>
-          <ThemedText type="default" themeColor="textSecondary">
-            Loading…
-          </ThemedText>
+          <NBCard>
+            <NBSkeletonCard />
+          </NBCard>
         </View>
       </ThemedView>
     );

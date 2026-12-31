@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HabitRow } from '@/components/habit-row';
 import { NBCard } from '@/components/nb-card';
 import { NBPrimaryButton } from '@/components/nb-button';
+import { NBSkeletonCard } from '@/components/nb-skeleton';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { useSession } from '@/contexts/session-context';
@@ -95,9 +96,9 @@ export default function CalendarScreen() {
         </View>
 
         {loading ? (
-          <ThemedText type="default" themeColor="textSecondary">
-            Loading…
-          </ThemedText>
+          <NBCard>
+            <NBSkeletonCard />
+          </NBCard>
         ) : habitStatuses.length === 0 ? (
           <NBCard style={styles.centered}>
             <Ionicons name="checkmark-done-circle" size={40} color={theme.accent} style={styles.icon} />

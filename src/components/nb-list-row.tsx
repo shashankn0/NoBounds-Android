@@ -15,7 +15,10 @@ export function NBListRow({ icon, title, onPress, trailing }: NBListRowProps) {
   const theme = useTheme();
 
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [styles.row, pressed && { opacity: 0.7 }]}>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole={onPress ? 'button' : undefined}
+      style={({ pressed }) => [styles.row, pressed && { opacity: 0.7 }]}>
       <Ionicons name={icon} size={20} color={theme.accent} style={styles.icon} />
       <ThemedText type="default" style={styles.title}>
         {title}
@@ -31,7 +34,7 @@ export function NBListRow({ icon, title, onPress, trailing }: NBListRowProps) {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 4 },
+  row: { flexDirection: 'row', alignItems: 'center', minHeight: 44, paddingVertical: 8 },
   icon: { width: 28, marginRight: 12, textAlign: 'center' },
   title: { flex: 1 },
   trailing: { marginRight: 6 },

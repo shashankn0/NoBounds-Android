@@ -7,7 +7,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 const DURATION = 600;
 
-// template splash animation, unrelated to app branding
+// matches the native splash in app.config.js so the handoff doesn't jump
 export function AnimatedSplashOverlay() {
   const [animate, setAnimate] = useState(false);
   const [visible, setVisible] = useState(true);
@@ -61,12 +61,12 @@ export function AnimatedSplashOverlay() {
 
 const styles = StyleSheet.create({
   image: {
-    width: 76,
-    height: 71,
+    width: 150,
+    height: 102,
   },
   splashOverlay: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: '#208AEF',
+    backgroundColor: '#F6EFEA',
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 1000,

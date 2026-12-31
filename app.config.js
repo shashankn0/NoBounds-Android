@@ -15,9 +15,8 @@ module.exports = {
       package: 'com.shashank.noboundsandroid',
       googleServicesFile: process.env.GOOGLE_SERVICES_JSON ?? './google-services.json',
       adaptiveIcon: {
-        backgroundColor: '#E6F4FE',
+        backgroundColor: '#F6EFEA',
         foregroundImage: './assets/images/android-icon-foreground.png',
-        backgroundImage: './assets/images/android-icon-background.png',
         monochromeImage: './assets/images/android-icon-monochrome.png',
       },
       predictiveBackGestureEnabled: false,
@@ -32,9 +31,10 @@ module.exports = {
       [
         'expo-splash-screen',
         {
-          backgroundColor: '#208AEF',
+          // same cream as the overlay in animated-icon.tsx
+          backgroundColor: '#F6EFEA',
           image: './assets/images/splash-icon.png',
-          imageWidth: 76,
+          imageWidth: 150,
         },
       ],
       'expo-image',

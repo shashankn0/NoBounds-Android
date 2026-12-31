@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MessageBubble } from '@/components/message-bubble';
 import { NBCard } from '@/components/nb-card';
+import { NBInlineError } from '@/components/nb-inline-error';
 import { NBPrimaryButton } from '@/components/nb-button';
 import { PromptDateSeparator } from '@/components/prompt-date-separator';
 import { ScreenHeader } from '@/components/screen-header';
@@ -60,6 +61,7 @@ function CoupleChat() {
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [sendError, setSendError] = useState<string | null>(null);
 
   const currentUserId = session?.user.id ?? null;
   const coupleId = couple?.id ?? null;
@@ -132,14 +134,14 @@ function CoupleChat() {
     const text = draft.trim();
     if (!text || !coupleId) return;
     setSending(true);
-    setError(null);
+    setSendError(null);
     try {
       await sendMessage(coupleId, text);
       setDraft('');
       await loadLatest('poll');
       scrollToEnd(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not send message');
+      setSendError(err instanceof Error ? err.message : 'Could not send message');
     } finally {
       setSending(false);
     }
@@ -206,28 +208,41 @@ function CoupleChat() {
         </ScrollView>
       )}
 
-      {error ? (
-        <ThemedText type="small" themeColor="destructive" style={styles.errorText}>
-          {error}
-        </ThemedText>
+      {sendError || error ? (
+        <View style={styles.errorText}>
+          {sendError ? <NBInlineError message={sendError} /> : null}
+          {error ? <NBInlineError message={error} onRetry={() => void loadLatest('refresh')} /> : null}
+        </View>
       ) : null}
 
       <View style={[styles.composerBar, { paddingBottom: insets.bottom + BottomTabInset, backgroundColor: theme.surface }]}>
         <Pressable
           onPress={() => router.push({ pathname: '/send-prompt', params: { coupleId: couple.id } })}
+          accessibilityRole="button"
+          accessibilityLabel="Add prompt"
+          hitSlop={6}
           style={[styles.composerAddButton, { backgroundColor: theme.accent }]}>
-          <Ionicons name="add" size={24} color="#000000" />
+          <Ionicons name="add" size={24} color={theme.textOnAccent} />
         </Pressable>
         <View style={[styles.composerField, { backgroundColor: theme.surfaceElevated, borderColor: theme.border }]}>
           <TextInput
+            accessibilityLabel="Chat message"
             placeholder="Message"
             placeholderTextColor={theme.textSecondary}
             value={draft}
-            onChangeText={setDraft}
+            onChangeText={(text) => {
+              setDraft(text);
+              setSendError(null);
+            }}
             style={[styles.composerInput, { color: theme.textPrimary }]}
           />
         </View>
-        <Pressable onPress={onSend} disabled={!canSend} hitSlop={8}>
+        <Pressable
+          onPress={onSend}
+          disabled={!canSend}
+          accessibilityRole="button"
+          accessibilityLabel="Send message"
+          hitSlop={8}>
           <Ionicons name="arrow-up-circle" size={32} color={canSend ? theme.accent : theme.textSecondary + '66'} />
         </Pressable>
       </View>
@@ -282,7 +297,7 @@ const styles = StyleSheet.create({
   feed: { padding: 12, gap: 6 },
   row: { gap: 6 },
   loadingMore: { paddingVertical: 8 },
-  errorText: { paddingHorizontal: 20, paddingBottom: 4 },
+  errorText: { paddingHorizontal: 20, paddingBottom: 4, gap: 8 },
   promptColumn: { gap: 4 },
   promptCaption: { textAlign: 'center', fontWeight: '600', fontSize: 11 },
   photoColumn: { alignItems: 'flex-start', gap: 4 },

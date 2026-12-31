@@ -7,6 +7,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MonthCalendar } from '@/components/month-calendar';
 import { NBCard } from '@/components/nb-card';
 import { NBPrimaryButton } from '@/components/nb-button';
+import { NBInlineError } from '@/components/nb-inline-error';
+import { NBSkeletonCard } from '@/components/nb-skeleton';
 import { ScreenHeader } from '@/components/screen-header';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -220,9 +222,9 @@ function CoupleTimeline() {
         </ScrollView>
 
         {!couple ? null : loading && items.length === 0 ? (
-          <ThemedText type="default" themeColor="textSecondary">
-            Loading…
-          </ThemedText>
+          <NBCard>
+            <NBSkeletonCard />
+          </NBCard>
         ) : items.length === 0 ? (
           <NBCard style={styles.centered}>
             <Ionicons name="time" size={40} color={theme.accent} style={styles.emptyIcon} />
@@ -270,9 +272,7 @@ function CoupleTimeline() {
         </View>
 
         {error ? (
-          <ThemedText type="small" themeColor="destructive">
-            {error}
-          </ThemedText>
+          <NBInlineError message={error} onRetry={() => void load()} />
         ) : null}
       </ScrollView>
     </ThemedView>

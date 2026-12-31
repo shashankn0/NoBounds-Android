@@ -1,5 +1,5 @@
 /// <reference types="jest" />
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
 import SignUpScreen from '@/app/(auth)/sign-up';
 
@@ -26,6 +26,19 @@ async function submit() {
 }
 
 describe('SignUpScreen', () => {
+  beforeEach(() => mockSignUp.mockReset());
+
+  it('signs up once when the keyboard submits twice', async () => {
+    mockSignUp.mockReturnValue(new Promise(() => {}));
+    await render(<SignUpScreen />);
+    const { onSubmitEditing } = screen.getByLabelText('Password').props;
+    await act(async () => {
+      onSubmitEditing();
+      onSubmitEditing();
+    });
+    expect(mockSignUp).toHaveBeenCalledTimes(1);
+  });
+
   it('tells the user to confirm their email when no session comes back', async () => {
     mockSignUp.mockResolvedValueOnce({ data: { session: null }, error: null });
     await submit();
@@ -43,5 +56,14 @@ describe('SignUpScreen', () => {
     await submit();
     expect(screen.getByText('Password is too short')).toBeTruthy();
     expect(screen.queryByText(CONFIRM_TEXT)).toBeNull();
+  });
+
+  it('can be tried again after a crash in the request', async () => {
+    mockSignUp.mockRejectedValue(new Error('storage failed'));
+    await render(<SignUpScreen />);
+    await fireEvent.press(screen.getByText('Sign up'));
+    expect(screen.getByText('Could not sign up. Please try again.')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Sign up'));
+    expect(mockSignUp).toHaveBeenCalledTimes(2);
   });
 });

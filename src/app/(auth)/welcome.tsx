@@ -66,7 +66,7 @@ export default function WelcomeScreen() {
         <Pressable
           style={[styles.primaryButton, { backgroundColor: theme.accent }]}
           onPress={() => router.push('/(auth)/sign-up')}>
-          <ThemedText type="default" style={styles.primaryButtonText}>
+          <ThemedText type="default" style={[styles.primaryButtonText, { color: theme.textOnAccent }]}>
             Sign up
           </ThemedText>
         </Pressable>
@@ -89,6 +89,6 @@ const styles = StyleSheet.create({
   dot: { width: 8, height: 8, borderRadius: 4 },
   actions: { paddingHorizontal: Spacing.four, gap: Spacing.three },
   primaryButton: { paddingVertical: Spacing.three, borderRadius: 14, alignItems: 'center' },
-  primaryButtonText: { color: '#ffffff', fontWeight: '600' },
+  primaryButtonText: { fontWeight: '600' },
   secondaryButton: { paddingVertical: Spacing.two, alignItems: 'center' },
 });

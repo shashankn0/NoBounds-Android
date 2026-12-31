@@ -17,6 +17,7 @@ export function NBPrimaryButton({ title, onPress, disabled }: NBButtonProps) {
     <Pressable
       disabled={disabled}
       onPress={onPress}
+      accessibilityRole="button"
       style={({ pressed }) => [
         styles.base,
         { backgroundColor: theme.accent, opacity: disabled ? 0.5 : pressed ? 0.85 : 1 },
@@ -35,6 +36,7 @@ export function NBSecondaryButton({ title, onPress, disabled, compact }: NBButto
     <Pressable
       disabled={disabled}
       onPress={onPress}
+      accessibilityRole="button"
       style={({ pressed }) => [
         styles.base,
         compact && styles.baseCompact,

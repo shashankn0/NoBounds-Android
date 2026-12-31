@@ -51,7 +51,12 @@ function TabButton({
   const itemColor = isFocused ? theme.tabBarItemSelected : theme.tabBarItemUnselected;
 
   return (
-    <Pressable {...props} style={styles.tabButton}>
+    <Pressable
+      {...props}
+      accessibilityRole="tab"
+      accessibilityLabel={label}
+      accessibilityState={{ selected: !!isFocused }}
+      style={styles.tabButton}>
       <View style={[styles.badge, { backgroundColor: isFocused ? theme.surface : 'transparent' }]}>
         <Ionicons name={icon} size={24} color={itemColor} />
         <ThemedText

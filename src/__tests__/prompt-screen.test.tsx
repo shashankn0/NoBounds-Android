@@ -95,4 +95,21 @@ describe('ChatScreen', () => {
     expect(screen.queryByText('Old couple message')).toBeNull();
     expect(screen.queryByDisplayValue('unsent draft')).toBeNull();
   });
+
+  it('offers retry for a failed load but not for a failed message', async () => {
+    mockFetchChatPage.mockRejectedValueOnce(new Error('load failed')).mockResolvedValue([]);
+    mockSendMessage.mockRejectedValueOnce(new Error('send failed'));
+    await render(<ChatScreen />);
+    await fireEvent.press(await screen.findByText('Retry'));
+    await waitFor(() => expect(screen.queryByText('load failed')).toBeNull());
+
+    await fireEvent.changeText(screen.getByPlaceholderText('Message'), 'hello');
+    await fireEvent.press(screen.getByLabelText('Send message'));
+    expect(await screen.findByText('send failed')).toBeTruthy();
+    expect(screen.queryByText('Retry')).toBeNull();
+    expect(screen.getByPlaceholderText('Message').props.value).toBe('hello');
+
+    await fireEvent.changeText(screen.getByPlaceholderText('Message'), 'hello again');
+    expect(screen.queryByText('send failed')).toBeNull();
+  });
 });
